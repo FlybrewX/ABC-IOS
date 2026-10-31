@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions, ViewStyle } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
@@ -26,9 +26,11 @@ interface DraggableLetterProps {
   onPress?: (letter: string) => void;
   size: number;
   disabled?: boolean;
-  x: number;
-  y: number;
+  x?: number;
+  y?: number;
   isPlaced?: boolean;
+  useAbsolutePosition?: boolean;
+  isLineMode?: boolean;
 }
 
 export const DraggableLetter: React.FC<DraggableLetterProps> = ({
@@ -44,29 +46,34 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
   onPress,
   size,
   disabled = false,
-  x,
-  y,
+  x = 0,
+  y = 0,
   isPlaced = false,
+  useAbsolutePosition = false,
+  isLineMode = false,
 }) => {
   const { width, height } = useWindowDimensions();
-  const translateX = useSharedValue(x);
-  const translateY = useSharedValue(-size); // Start just above screen
+  const translateX = useSharedValue(useAbsolutePosition ? x : 0);
+  const translateY = useSharedValue(useAbsolutePosition ? -size : 0);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
   const scale = useSharedValue(1);
   const rotate = useSharedValue(0);
+  const enterY = useSharedValue(useAbsolutePosition ? 0 : -40);
 
-  // Very slow, heavy spring configuration
   const slowSpringConfig = {
     damping: 20,
-    stiffness: 25, // Much slower
-    mass: 2,       // Heavier
+    stiffness: 25,
+    mass: 2,
   };
 
-  // Sync with parent position state
   useEffect(() => {
-    translateX.value = withSpring(x, slowSpringConfig);
-    translateY.value = withSpring(y, slowSpringConfig);
+    if (useAbsolutePosition) {
+      translateX.value = withSpring(x, slowSpringConfig);
+      translateY.value = withSpring(y, slowSpringConfig);
+    } else {
+      enterY.value = withSpring(0, { damping: 14, stiffness: 80 });
+    }
   }, [x, y]);
 
   useEffect(() => {
@@ -84,27 +91,28 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
   const dragGesture = Gesture.Pan()
     .enabled(!disabled && !isPlaced)
     .onUpdate((event) => {
-      // Clamp translation to keep letter within screen bounds
-      // translateX.value is the initial x position of the letter
-      // dragX.value is the offset from that initial position
-      // So (translateX.value + event.translationX) is the actual screen X
-      
-      const nextX = translateX.value + event.translationX;
-      const nextY = translateY.value + event.translationY;
-      
-      // We want nextX to be between 0 and (width - size)
-      // So event.translationX should be between -translateX.value and (width - size - translateX.value)
-      dragX.value = clamp(event.translationX, -translateX.value, width - size - translateX.value);
-      dragY.value = clamp(event.translationY, -translateY.value, height - size - translateY.value);
-      
+      if (!isLineMode) {
+        if (useAbsolutePosition) {
+          dragX.value = clamp(event.translationX, -translateX.value, width - size - translateX.value);
+          dragY.value = clamp(event.translationY, -translateY.value, height - size - translateY.value);
+        } else {
+          dragX.value = event.translationX;
+          dragY.value = event.translationY;
+        }
+      }
       scale.value = 1.1;
-      if (onDragUpdate) runOnJS(onDragUpdate)(translateX.value + dragX.value + size / 2, translateY.value + dragY.value + size / 2);
+
+      const absCenterX = event.absoluteX - event.x + size / 2;
+      const absCenterY = event.absoluteY - event.y + size / 2;
+
+      if (onDragUpdate) runOnJS(onDragUpdate)(absCenterX, absCenterY);
     })
     .onEnd((event) => {
       if (onDragEnd) runOnJS(onDragEnd)();
       if (onDrop) {
-        // Use the clamped positions for the drop event too
-        runOnJS(onDrop)(translateX.value + dragX.value + size / 2, translateY.value + dragY.value + size / 2);
+        const absCenterX = event.absoluteX - event.x + size / 2;
+        const absCenterY = event.absoluteY - event.y + size / 2;
+        runOnJS(onDrop)(absCenterX, absCenterY);
       }
       dragX.value = withSpring(0, slowSpringConfig);
       dragY.value = withSpring(0, slowSpringConfig);
@@ -139,16 +147,27 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
     Gesture.Exclusive(doubleTapGesture, Gesture.Simultaneous(singleTapGesture, dragGesture))
   );
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value + dragX.value },
-      { translateY: translateY.value + dragY.value },
-      { scale: scale.value },
-      { rotate: `${rotate.value}deg` }
-    ],
-    position: 'absolute',
-    zIndex: isPlaced ? 1 : 10,
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const baseTransform = useAbsolutePosition
+      ? [
+          { translateX: translateX.value + dragX.value },
+          { translateY: translateY.value + dragY.value },
+        ]
+      : [
+          { translateX: dragX.value },
+          { translateY: dragY.value + enterY.value },
+        ];
+
+    return {
+      transform: [
+        ...baseTransform,
+        { scale: scale.value },
+        { rotate: `${rotate.value}deg` },
+      ],
+      ...(useAbsolutePosition ? { position: 'absolute' as const } : {}),
+      zIndex: dragX.value !== 0 || dragY.value !== 0 ? 100 : (isPlaced ? 1 : 10),
+    };
+  });
 
   const letterColor = isVowel ? '#FF6B6B' : '#4D96FF';
 

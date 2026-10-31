@@ -1,11 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import * as ScreenOrientation from 'expo-screen-orientation';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  Dimensions,
+  useWindowDimensions,
   Image,
   ImageBackground,
   TouchableOpacity,
@@ -14,34 +13,41 @@ import {
 } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { 
-  useSharedValue, 
-  useAnimatedStyle, 
-  withRepeat, 
-  withTiming, 
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
   withSequence,
   withSpring,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { isPad, SCREEN_WIDTH, SCREEN_HEIGHT } from '../utils/device';
+import { isPad } from '../utils/device';
 import { ALPHABET_DATA } from '../data/letters';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { playBackgroundMusic } from '../audio/audio';
-import { loadSettings, saveSettings, AppSettings } from '../storage/settings';
-
-const width = SCREEN_WIDTH;
-const height = SCREEN_HEIGHT;
+import { playBackgroundMusic, getHomeBgPlayer } from '../audio/audio';
+import { loadSettings, saveSettings, AppSettings, FREE_GAMES_LIMIT } from '../storage/settings';
+import { FREE_PLAY_ENABLED } from '../config/access';
+import { NavigationProp } from '../navigation/types';
 
 const DECO_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
 
 interface HomeScreenProps {
-  navigation: any;
+  navigation: NavigationProp;
 }
 
-const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: any) => {
+interface FloatingDecorationProps {
+  text: string;
+  delay?: number;
+  initialX?: number;
+  initialY?: number;
+}
+
+const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: FloatingDecorationProps) => {
   const translateY = useSharedValue(initialY);
   const rotate = useSharedValue(0);
 
@@ -62,7 +68,8 @@ const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: any
       -1,
       true
     );
-  }, []);
+    return () => { cancelAnimation(translateY); cancelAnimation(rotate); };
+  }, [delay, initialY, rotate, translateY]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -83,36 +90,27 @@ const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: any
 };
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const safeHeight = height - insets.top - insets.bottom;
+  const compactLandscape = width > height && safeHeight < 520;
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [bgMusicEnabled, setBgMusicEnabled] = useState(true);
   const [highlightedLetter, setHighlightedLetter] = useState<string | null>(null);
-  const [currentPhrase, setCurrentPhrase] = useState<string>("Tap Start to Learn!");
+  const [currentPhrase, setCurrentPhrase] = useState<string>("Tap the island map to explore!");
   const isFocused = useIsFocused();
   const titleScale = useSharedValue(0.95);
   const beatScale = useSharedValue(1);
   const cardRotate = useSharedValue(0);
-  const startOpacity = useSharedValue(1);
+  const showTrial = !FREE_PLAY_ENABLED && settings !== null && !settings.isPaid;
+  const bodyHeight = safeHeight - 68;
+  const heroSize = Math.max(80, Math.min(180, bodyHeight - 110));
+  const songSize = Math.max(44, Math.min(80, bodyHeight - (showTrial ? 180 : 150)));
+  const decorationPositions = useMemo(() => DECO_LETTERS.slice(0, 8).map(text => ({
+    text, x: Math.random(), y: Math.random(), delay: Math.random() * 2000,
+  })), []);
 
   useEffect(() => {
-    // Temporarily disabled orientation locking to check if it's the cause of crash
-    /*
-    const lockPortrait = async () => {
-      // Ensure we only lock if we're focused and NOT already locked
-      try {
-        const current = await ScreenOrientation.getOrientationAsync();
-        if (current !== ScreenOrientation.Orientation.PORTRAIT_UP && 
-            current !== ScreenOrientation.Orientation.PORTRAIT_DOWN) {
-          await new Promise(resolve => setTimeout(resolve, 300));
-          await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT);
-        }
-      } catch (e) {
-        console.log("Orientation lock error:", e);
-      }
-    };
-    
-    if (isFocused) {
-      lockPortrait();
-    */
     if (isFocused) {
       loadSettings().then(s => {
         setSettings(s);
@@ -121,16 +119,52 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     }
   }, [isFocused]);
 
+  // Precise rhythmic timings based on (0:09, 0:18, 0:27, 0:37, 0:46, 0:54, 1:03)
+  const letterTimings = useMemo(() => ({
+    'A': 9000, 'B': 11250, 'C': 13500, 'D': 15750,
+    'E': 18000, 'F': 20250, 'G': 22500, 'H': 24750,
+    'I': 27000, 'J': 29500, 'K': 32000, 'L': 34500,
+    'M': 37000, 'N': 39250, 'O': 41500, 'P': 43750,
+    'Q': 46000, 'R': 48000, 'S': 50000, 'T': 52000,
+    'U': 54000, 'V': 56250, 'W': 58500, 'X': 60750,
+    'Y': 63000, 'Z': 65500
+  } as { [key: string]: number }), []);
+
+  const phrases = useMemo(() => [
+    { time: 0, text: "🎶 Ready to sing? 🎶" },
+    { time: 9000, text: "A is for Apple" },
+    { time: 11250, text: "B is for Ball" },
+    { time: 13500, text: "C is for Cat" },
+    { time: 15750, text: "D is for Doll" },
+    { time: 18000, text: "E is for Egg" },
+    { time: 20250, text: "F is for Fish" },
+    { time: 22500, text: "G is for Goat" },
+    { time: 24750, text: "H is for Hat" },
+    { time: 27000, text: "I is for Ice Cream" },
+    { time: 29500, text: "J is for Jump" },
+    { time: 32000, text: "K is for Kite" },
+    { time: 34500, text: "L is for Lamp" },
+    { time: 37000, text: "M is for Moon" },
+    { time: 39250, text: "N is for Net" },
+    { time: 41500, text: "O is for Owl" },
+    { time: 43750, text: "P is for Pet" },
+    { time: 46000, text: "Q is for Queen" },
+    { time: 48000, text: "R is for Rain" },
+    { time: 50000, text: "S is for Sun" },
+    { time: 52000, text: "T is for Train" },
+    { time: 54000, text: "U is for Umbrella" },
+    { time: 56250, text: "V is for Van" },
+    { time: 58500, text: "W is for Whale" },
+    { time: 60750, text: "X is for Xylophone" },
+    { time: 63000, text: "Y is for Yo-Yo" },
+    { time: 65500, text: "Z is for Zebra" },
+    { time: 70000, text: "Now you know your ABC" },
+    { time: 75000, text: "Sing again with me! 🎈" }
+  ], []);
+
   useEffect(() => {
     titleScale.value = withRepeat(
       withSpring(1.05, { damping: 2, stiffness: 80 }),
-      -1,
-      true
-    );
-
-    // Slowly flashing animation for Start button - brighter range
-    startOpacity.value = withRepeat(
-      withTiming(0.8, { duration: 1500 }), // Increased from 0.5 to 0.8
       -1,
       true
     );
@@ -154,101 +188,60 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       true
     );
 
-    // Precise rhythmic timings based on (0:09, 0:18, 0:27, 0:37, 0:46, 0:54, 1:03)
-    const letterTimings: { [key: string]: number } = {
-      'A': 9000, 'B': 11250, 'C': 13500, 'D': 15750,
-      'E': 18000, 'F': 20250, 'G': 22500, 'H': 24750,
-      'I': 27000, 'J': 29500, 'K': 32000, 'L': 34500,
-      'M': 37000, 'N': 39250, 'O': 41500, 'P': 43750,
-      'Q': 46000, 'R': 48000, 'S': 50000, 'T': 52000,
-      'U': 54000, 'V': 56250, 'W': 58500, 'X': 60750,
-      'Y': 63000, 'Z': 65500
-    };
+    let subscription: { remove: () => void } | null = null;
 
-    const phrases = [
-      { time: 0, text: "🎶 Ready to sing? 🎶" },
-      { time: 9000, text: "A is for Apple" },
-      { time: 11250, text: "B is for Ball" },
-      { time: 13500, text: "C is for Cat" },
-      { time: 15750, text: "D is for Doll" },
-      { time: 18000, text: "E is for Egg" },
-      { time: 20250, text: "F is for Fish" },
-      { time: 22500, text: "G is for Goat" },
-      { time: 24750, text: "H is for Hat" },
-      { time: 27000, text: "I is for Ice Cream" },
-      { time: 29500, text: "J is for Jump" },
-      { time: 32000, text: "K is for Kite" },
-      { time: 34500, text: "L is for Lamp" },
-      { time: 37000, text: "M is for Moon" },
-      { time: 39250, text: "N is for Net" },
-      { time: 41500, text: "O is for Owl" },
-      { time: 43750, text: "P is for Pet" },
-      { time: 46000, text: "Q is for Queen" },
-      { time: 48000, text: "R is for Rain" },
-      { time: 50000, text: "S is for Sun" },
-      { time: 52000, text: "T is for Train" },
-      { time: 54000, text: "U is for Umbrella" },
-      { time: 56250, text: "V is for Van" },
-      { time: 58500, text: "W is for Whale" },
-      { time: 60750, text: "X is for Xylophone" },
-      { time: 63000, text: "Y is for Yo-Yo" },
-      { time: 65500, text: "Z is for Zebra" },
-      { time: 70000, text: "Now you know your ABC" },
-      { time: 75000, text: "Sing again with me! 🎈" }
-    ];
+    const startSingAlong = async () => {
+      if (!isFocused || !bgMusicEnabled) return;
 
-    const alphabetArr = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
-    let timeouts: NodeJS.Timeout[] = [];
+      await playBackgroundMusic(true, 'home', true);
+      const player = getHomeBgPlayer();
 
-    const startSingAlong = () => {
-      // Small delay to ensure everything is mounted
-      const startTimer = setTimeout(() => {
-        if (!isFocused) return;
-        
-        // SMART SYNC: Restart music and timers together
-        playBackgroundMusic(bgMusicEnabled, 'home', true);
+      if (player) {
+        subscription = player.addListener('playbackStatusUpdate', (status) => {
+          if (!status.isLoaded) return;
 
-        // Letters
-        alphabetArr.forEach(letter => {
-          const t = setTimeout(() => {
-            if (bgMusicEnabled && isFocused) setHighlightedLetter(letter);
-          }, letterTimings[letter]);
-          timeouts.push(t);
-        });
+          const currentTime = status.currentTime * 1000;
 
-        // Transcript Phrases
-        phrases.forEach(p => {
-          const t = setTimeout(() => {
-            if (bgMusicEnabled && isFocused) setCurrentPhrase(p.text);
-          }, p.time);
-          timeouts.push(t);
-        });
-        
-        // Reset after full song
-        const resetT = setTimeout(() => {
-          if (isFocused) {
-            setHighlightedLetter(null);
-            setCurrentPhrase("Singing again...");
-            startSingAlong();
+          // Find current phrase
+          let currentP = phrases[0].text;
+          for (let i = phrases.length - 1; i >= 0; i--) {
+            if (currentTime >= phrases[i].time) {
+              currentP = phrases[i].text;
+              break;
+            }
           }
-        }, 111000);
-        timeouts.push(resetT);
-      }, 500);
-      timeouts.push(startTimer);
+          setCurrentPhrase(currentP);
+
+          // Find current letter
+          let currentL: string | null = null;
+          const alphabetArr = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+          for (let i = alphabetArr.length - 1; i >= 0; i--) {
+            const letter = alphabetArr[i];
+            if (currentTime >= letterTimings[letter]) {
+              currentL = letter;
+              break;
+            }
+          }
+          setHighlightedLetter(currentL);
+        });
+      }
     };
 
     if (bgMusicEnabled && isFocused && settings !== null) {
       startSingAlong();
-    } else if (!bgMusicEnabled || !isFocused) {
+    } else {
       setHighlightedLetter(null);
-      setCurrentPhrase("Tap Start to Learn!");
-      if (!isFocused) playBackgroundMusic(false, 'home');
+      setCurrentPhrase("Tap the island map to explore!");
+      if (!bgMusicEnabled) playBackgroundMusic(false, 'home');
     }
 
     return () => {
-      timeouts.forEach(clearTimeout);
+      subscription?.remove();
+      cancelAnimation(titleScale);
+      cancelAnimation(beatScale);
+      cancelAnimation(cardRotate);
     };
-  }, [bgMusicEnabled, isFocused, settings]);
+  }, [bgMusicEnabled, isFocused, settings, phrases, letterTimings]);
 
   const toggleMusic = async () => {
     const settings = await loadSettings();
@@ -263,22 +256,48 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     const a = Math.floor(Math.random() * 5) + 1;
     const b = Math.floor(Math.random() * 5) + 1;
     const answer = a + b;
-    
+
     // Parental Gate for Kids Category compliance (Rule 1.3)
     Alert.prompt(
       "Parents Only",
       `Please solve to open settings: ${a} + ${b} = ?`,
       [
         { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
+        {
+          text: "Submit",
           onPress: (val?: string) => {
             if (parseInt(val || "0") === answer) {
-              navigation.navigate('Settings');
+              navigation.navigate('Settings', { initialTab: 'game' });
             } else {
               Alert.alert("Oops!", "That's not correct.");
             }
-          } 
+          }
+        }
+      ]
+    );
+  };
+
+  const handleUpgradePress = () => {
+    if (FREE_PLAY_ENABLED) return;
+    const a = Math.floor(Math.random() * 5) + 1;
+    const b = Math.floor(Math.random() * 5) + 1;
+    const answer = a + b;
+
+    // Parental Gate for Kids Category compliance (Rule 1.3)
+    Alert.prompt(
+      "Parents Only",
+      `Please solve to view upgrade options: ${a} + ${b} = ?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Submit",
+          onPress: (val?: string) => {
+            if (parseInt(val || "0") === answer) {
+              navigation.navigate('Paywall');
+            } else {
+              Alert.alert("Oops!", "That's not correct.");
+            }
+          }
         }
       ]
     );
@@ -290,30 +309,72 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   const animatedCardStyle = useAnimatedStyle(() => ({
     transform: [
-      { rotate: `${cardRotate.value}deg` }, 
+      { rotate: `${cardRotate.value}deg` },
       { scale: beatScale.value }
     ],
   }));
 
-  const animatedStartStyle = useAnimatedStyle(() => ({
-    opacity: startOpacity.value,
-    transform: [{ scale: withSpring(startOpacity.value === 1 ? 1 : 1.05) }]
-  }));
-
   // Generate fewer random decorations to reduce startup load
-  const decorations = DECO_LETTERS.slice(0, 8).map((char, i) => (
-    <FloatingDecoration 
-      key={i} 
-      text={char} 
-      initialX={Math.random() * (width - 40)} 
-      initialY={Math.random() * (height - 40)} 
-      delay={Math.random() * 2000} 
+  const decorations = decorationPositions.map(({ text, x, y, delay }, i) => (
+    <FloatingDecoration
+      key={i}
+      text={text}
+      initialX={x * (width - 40)}
+      initialY={y * (height - 40)}
+      delay={delay}
     />
   ));
 
+  const homeContent = (
+    <>
+      <View style={[styles.hero, compactLandscape && styles.heroLandscape]} testID="home-hero">
+        <Animated.View style={[styles.header, compactLandscape && styles.headerLandscape, animatedTitleStyle]}>
+          <Text style={[styles.title, compactLandscape && styles.titleLandscape]}>ABC</Text>
+          <Text style={[styles.titleSmall, compactLandscape && styles.titleSmallLandscape]}>TOUCH & MOVE</Text>
+          <View style={styles.titleUnderline} />
+        </Animated.View>
+        <Animated.View style={[styles.characterCard, compactLandscape && { width: heroSize, height: heroSize, marginVertical: 8 }, animatedCardStyle]}>
+          <Image source={require('../../assets/icon.png')}
+            style={[styles.appIcon, compactLandscape && { width: heroSize, height: heroSize }]} resizeMode="contain" accessible={false} />
+        </Animated.View>
+      </View>
+      <View style={[styles.homeActions, compactLandscape && styles.homeActionsLandscape]}>
+        <View style={[styles.mapEntryContainer, compactLandscape && styles.mapEntryLandscape]} testID="home-map-entry">
+          <PrimaryButton label="World Map" onPress={() => navigation.navigate('WorldMap')}
+            size={isPad ? 'large' : 'small'} variant="primary"
+            style={[styles.mainButton, compactLandscape && styles.mainButtonLandscape]} glow />
+          <Text style={[styles.mapHint, compactLandscape && styles.mapHintLandscape]} numberOfLines={2}>
+            Tap the island map to explore every learning adventure.
+          </Text>
+          {showTrial && settings && (
+            <TouchableOpacity style={[styles.trialBadge, compactLandscape && styles.trialBadgeLandscape]}
+              onPress={handleUpgradePress} activeOpacity={0.7} accessibilityRole="button">
+              <Text style={styles.trialInfo} numberOfLines={1} adjustsFontSizeToFit>
+                {settings.gamesPlayed === 0 ? `${FREE_GAMES_LIMIT} FREE GAMES INCLUDED 🎁`
+                  : `${Math.max(0, FREE_GAMES_LIMIT - settings.gamesPlayed)} free games remaining 🎁`}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {bgMusicEnabled && (
+          <View style={[styles.singAlongWrapper, compactLandscape && styles.singAlongLandscape]} testID="home-sing-along">
+            <Text style={[styles.transcriptText, compactLandscape && styles.transcriptLandscape]}
+              numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{currentPhrase}</Text>
+            <View style={[styles.singAlongContainer, compactLandscape && { width: songSize, height: songSize, borderRadius: songSize / 2 }]}>
+              <Text style={[styles.singAlongEmoji, compactLandscape && styles.singAlongEmojiLandscape]}>
+                {ALPHABET_DATA.find(d => d.char === highlightedLetter)?.emoji || '🎵'}
+              </Text>
+              <Text style={[styles.singAlongText, compactLandscape && styles.singAlongTextLandscape]}>{highlightedLetter || ''}</Text>
+            </View>
+          </View>
+        )}
+      </View>
+    </>
+  );
+
   return (
     <ImageBackground
-      source={require('../../Background.png')}
+      source={require('../../assets/images/background.png')}
       style={styles.container}
       resizeMode="cover"
     >
@@ -321,76 +382,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       {decorations}
 
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Animated.View style={[styles.header, animatedTitleStyle]}>
-            <Text style={styles.title}>ABC</Text>
-            <Text style={styles.titleSmall}>TOUCH & MOVE</Text>
-            <View style={styles.titleUnderline} />
-          </Animated.View>
+        {compactLandscape ? (
+          <View style={[styles.content, styles.contentLandscape]} testID="home-content">{homeContent}</View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} testID="home-scroll">{homeContent}</ScrollView>
+        )}
+        <View style={[styles.topButtonsContainer, { top: insets.top + 8, right: insets.right + 16 }]}>
+          <TouchableOpacity
+            style={[styles.settingsIconBtn, compactLandscape && styles.settingsIconBtnLandscape]}
+            onPress={toggleMusic}
+            accessibilityRole="button" accessibilityLabel={bgMusicEnabled ? 'Music On. Turn music off' : 'Music Off. Turn music on'} testID="home-music"
+          >
+            <Text style={styles.settingsIconText}>{bgMusicEnabled ? '🔊' : '🔇'}</Text>
+          </TouchableOpacity>
 
-          <Animated.View style={[styles.characterCard, animatedCardStyle]}>
-            <LinearGradient
-              colors={['#FFF', '#F0F0F0']}
-              style={styles.cardGradient}
-            >
-              <Image 
-                source={require('../../assets/icon.png')} 
-                style={styles.appIcon}
-                resizeMode="contain"
-              />
-            </LinearGradient>
-          </Animated.View>
-
-          <Animated.View style={[styles.buttonContainer, animatedStartStyle]}>
-            <PrimaryButton
-              label="START"
-              onPress={() => navigation.navigate('Play')}
-              size={isPad ? "large" : "small"}
-              variant="primary"
-              style={styles.mainButton}
-              glow={true}
-            />
-            {settings && !settings.isPaid && (
-              <View style={styles.trialBadge}>
-                <Text style={styles.trialInfo}>
-                  {settings.gamesPlayed === 0 
-                    ? "3 FREE GAMES INCLUDED 🎁" 
-                    : `${Math.max(0, 3 - settings.gamesPlayed)} free games remaining`}
-                </Text>
-              </View>
-            )}
-          </Animated.View>
-
-          {bgMusicEnabled && (
-            <View style={styles.singAlongWrapper}>
-              <Text style={styles.transcriptText}>{currentPhrase}</Text>
-              <View style={styles.singAlongContainer}>
-                <Text style={styles.singAlongEmoji}>
-                  {ALPHABET_DATA.find(d => d.char === highlightedLetter)?.emoji || "🎵"}
-                </Text>
-                <Text style={styles.singAlongText}>
-                  {highlightedLetter || ""}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          <View style={styles.topButtonsContainer}>
-            <TouchableOpacity 
-              style={styles.settingsIconBtn} 
-              onPress={toggleMusic}
-            >
-              <Text style={styles.settingsIconText}>{bgMusicEnabled ? '🔊' : '🔇'}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              style={styles.settingsIconBtn} 
-              onPress={handleSettingsPress}
-            >
-              <Text style={styles.settingsIconText}>⚙️</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
+          <TouchableOpacity
+            style={[styles.settingsIconBtn, compactLandscape && styles.settingsIconBtnLandscape]}
+            onPress={handleSettingsPress}
+            accessibilityRole="button" accessibilityLabel="Parent settings" testID="home-settings"
+          >
+            <Text style={styles.settingsIconText}>⚙️</Text>
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
     </ImageBackground>
   );
@@ -399,9 +412,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    overflow: 'hidden',
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255, 182, 193, 0.4)', // Tint to match theme
   },
   safeArea: {
@@ -411,9 +425,26 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: isPad ? spacing.xl : spacing.lg,
     paddingVertical: isPad ? spacing.xxl : 0, // Zero padding on phone
-    justifyContent: 'center', 
+    justifyContent: 'center',
     alignItems: 'center',
   },
+  contentLandscape: { flex: 1, flexDirection: 'row', paddingTop: 52, paddingBottom: 16, paddingHorizontal: 24, gap: 20 },
+  hero: { alignItems: 'center' },
+  heroLandscape: { flex: 0.9, minWidth: 0, justifyContent: 'center' },
+  homeActions: { width: '100%', alignItems: 'center' },
+  homeActionsLandscape: { flex: 1.1, width: undefined, minWidth: 0, justifyContent: 'center', gap: 8 },
+  headerLandscape: { marginTop: 0, marginBottom: 0 },
+  titleLandscape: { fontSize: 44, lineHeight: 46 },
+  titleSmallLandscape: { fontSize: 14, lineHeight: 20, marginTop: 0 },
+  mapEntryLandscape: { width: '100%', marginVertical: 0, gap: 6 },
+  mainButtonLandscape: { width: '100%', maxWidth: 270, height: 56, minHeight: 56, paddingHorizontal: 16 },
+  mapHintLandscape: { fontSize: 12, lineHeight: 16, marginTop: 0, maxWidth: 270 },
+  trialBadgeLandscape: { marginTop: 0, paddingVertical: 3 },
+  singAlongLandscape: { marginTop: 0 },
+  transcriptLandscape: { fontSize: 14, lineHeight: 18, marginBottom: 4 },
+  singAlongEmojiLandscape: { fontSize: 22, lineHeight: 25, marginBottom: 0 },
+  singAlongTextLandscape: { fontSize: 24, lineHeight: 27 },
+  settingsIconBtnLandscape: { width: 44, height: 44, marginLeft: 0 },
   decoText: {
     fontSize: isPad ? 32 : 24,
     fontWeight: '900',
@@ -421,15 +452,15 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginTop: isPad ? spacing.xl : spacing.md, 
-    marginBottom: isPad ? spacing.lg : 2, 
+    marginTop: isPad ? spacing.xl : spacing.md,
+    marginBottom: isPad ? spacing.lg : 2,
   },
   title: {
     ...typography.h1,
-    fontSize: isPad ? 80 : 44, 
+    fontSize: isPad ? 80 : 44,
     color: colors.surface,
     fontWeight: '900',
-    lineHeight: isPad ? 80 : 44, 
+    lineHeight: isPad ? 80 : 44,
     textShadowColor: 'rgba(0, 0, 0, 0.2)',
     textShadowOffset: { width: 0, height: 4 },
     textShadowRadius: 10,
@@ -441,12 +472,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: isPad ? -10 : -2,
     letterSpacing: 2,
-    fontSize: isPad ? 24 : 14, 
+    fontSize: isPad ? 24 : 14,
     textAlign: 'center',
   },
   titleUnderline: {
-    width: isPad ? 60 : 30, 
-    height: isPad ? 6 : 3, 
+    width: isPad ? 60 : 30,
+    height: isPad ? 6 : 3,
     backgroundColor: colors.accent,
     borderRadius: 3,
     marginTop: isPad ? 10 : 4,
@@ -461,31 +492,18 @@ const styles = StyleSheet.create({
     fontSize: isPad ? 18 : 10, // Reduced from 12
   },
   characterCard: {
-    width: isPad ? 160 : 80, // Reduced from 100
-    height: isPad ? 160 : 80, // Reduced from 100
-    borderRadius: isPad ? 80 : 40, 
-    backgroundColor: colors.surface,
-    padding: isPad ? 10 : 4, 
-    marginVertical: isPad ? spacing.xl : spacing.md, // Increased from 4
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  cardGradient: {
-    flex: 1,
-    borderRadius: isPad ? 70 : 36, 
+    width: isPad ? 160 : 80,
+    height: isPad ? 160 : 80,
     justifyContent: 'center',
     alignItems: 'center',
+    marginVertical: isPad ? spacing.xl : spacing.md,
   },
   appIcon: {
-    width: isPad ? 120 : 60, // Reduced from 75
-    height: isPad ? 120 : 60, // Reduced from 75
-    borderRadius: isPad ? 20 : 10, 
+    width: isPad ? 160 : 80,
+    height: isPad ? 160 : 80,
   },
-  buttonContainer: {
-    width: isPad ? 300 : '100%',
+  mapEntryContainer: {
+    width: isPad ? 320 : '100%',
     gap: spacing.sm,
     marginVertical: isPad ? spacing.xl : spacing.md, // Increased from 4
     alignItems: 'center',
@@ -514,7 +532,14 @@ const styles = StyleSheet.create({
     borderRadius: isPad ? 20 : 20,
     borderBottomWidth: isPad ? 6 : 4,
     borderBottomColor: 'rgba(0,0,0,0.2)',
-    paddingVertical: 0, 
+    paddingVertical: 0,
+  },
+  mapHint: {
+    ...typography.caption,
+    textAlign: 'center',
+    color: '#FFF',
+    marginTop: spacing.xs,
+    maxWidth: isPad ? 300 : 220,
   },
   topButtonsContainer: {
     position: 'absolute',
@@ -525,9 +550,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   settingsIconBtn: {
-    width: isPad ? 60 : 44, 
-    height: isPad ? 60 : 44, 
-    borderRadius: isPad ? 30 : 22, 
+    width: isPad ? 60 : 44,
+    height: isPad ? 60 : 44,
+    borderRadius: isPad ? 30 : 22,
     backgroundColor: 'rgba(255, 255, 255, 0.4)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -536,19 +561,19 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   settingsIconText: {
-    fontSize: isPad ? 28 : 22, 
+    fontSize: isPad ? 28 : 22,
   },
   singAlongWrapper: {
     alignItems: 'center',
     width: '100%',
-    marginTop: isPad ? spacing.md : 10, 
+    marginTop: isPad ? spacing.md : 10,
   },
   transcriptText: {
     ...typography.h3,
     color: '#FFF',
     fontWeight: '800',
-    marginBottom: isPad ? spacing.sm : 2, 
-    fontSize: isPad ? 22 : 12, 
+    marginBottom: isPad ? spacing.sm : 2,
+    fontSize: isPad ? 22 : 12,
     textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.3)',
     textShadowOffset: { width: 1, height: 1 },
@@ -558,10 +583,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.9)',
     width: isPad ? 120 : 60, // Reduced from 70
     height: isPad ? 120 : 60, // Reduced from 70
-    borderRadius: isPad ? 60 : 30, 
+    borderRadius: isPad ? 60 : 30,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: isPad ? 4 : 2, 
+    borderWidth: isPad ? 4 : 2,
     borderColor: colors.accent,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -586,15 +611,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: isPad ? spacing.md : 4, 
+    gap: isPad ? spacing.md : 4,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.3)',
     marginTop: isPad ? spacing.xl : 8, // Tighter
     marginBottom: 20, // Keep away from screen bottom
   },
   infoDivider: {
-    width: 2, 
-    height: 2, 
+    width: 2,
+    height: 2,
     borderRadius: 1,
     backgroundColor: 'rgba(255,255,255,0.5)',
   },

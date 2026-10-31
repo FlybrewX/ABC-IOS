@@ -1,0 +1,736 @@
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ImageBackground,
+  useWindowDimensions,
+  TouchableOpacity,
+} from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withRepeat,
+  withSequence,
+  withSpring,
+  runOnJS,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { 
+  playLetterSound, 
+  playBackgroundMusic,
+  playAlphabetSong,
+  playScreenIntro,
+  stopSound,
+  stopAlphabetSong,
+} from '../audio/audio';
+import { loadSettings, AppSettings } from '../storage/settings';
+import { colors } from '../theme/colors';
+import { spacing } from '../theme/spacing';
+import { getIsCompactLandscape, isPad } from '../utils/device';
+import { ALPHABET, ALPHABET_DATA } from '../data/letters';
+import { PrimaryButton } from '../components/PrimaryButton';
+
+interface Bubble {
+  id: string;
+  letter: string;
+  x: number;
+  yIndex: number; // Index into the shared values array
+  size: number;
+  speed: number;
+  isPopped: boolean;
+}
+
+interface WrongBoom {
+  id: string;
+  x: number;
+  y: number;
+  size: number;
+}
+
+const BUBBLE_COUNT = 4;
+const WIN_TARGET = 10;
+
+import { BaseScreenProps } from '../navigation/types';
+
+export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ navigation }) => {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const isFocused = useIsFocused();
+  const isCompactLandscape = getIsCompactLandscape(width, height);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const soundEnabled = settings?.soundEnabled ?? true;
+
+  const [targetLetter, setTargetLetter] = useState('A');
+  const [usedLetters, setUsedLetters] = useState<string[]>([]);
+  const targetLetterRef = useRef(targetLetter);
+  useEffect(() => {
+    targetLetterRef.current = targetLetter;
+  }, [targetLetter]);
+
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [wrongBooms, setWrongBooms] = useState<WrongBoom[]>([]);
+  const [score, setScore] = useState(0);
+  const [isWinning, setIsWinning] = useState(false);
+  const [introReady, setIntroReady] = useState(false);
+  const [highlightedWinLetter, setHighlightedWinLetter] = useState<string | null>(null);
+  const [lastInteraction, setLastInteraction] = useState(Date.now());
+  
+  // Create fixed shared values for bubbles
+  const yValues = [
+    useSharedValue(0),
+    useSharedValue(0),
+    useSharedValue(0),
+    useSharedValue(0),
+    useSharedValue(0),
+    useSharedValue(0),
+  ];
+
+  const winScale = useSharedValue(0);
+  const winJump = useSharedValue(0);
+  const winTimeouts = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const winOverlayStyle = useAnimatedStyle(() => ({
+    opacity: winScale.value,
+  }));
+
+  const screenShake = useSharedValue(0);
+  const bubbleAreaShakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: screenShake.value }],
+  }));
+
+  const winJumpStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: winJump.value }],
+  }));
+
+  const bubbleSize = isPad ? 120 : isCompactLandscape ? 70 : 90;
+
+  const getRandomLetter = useCallback((exclude?: string | string[]) => {
+    const excludeList = Array.isArray(exclude) ? exclude : (exclude ? [exclude] : []);
+    const pool = ALPHABET.filter(l => !excludeList.includes(l));
+    if (pool.length === 0) return ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }, []);
+
+  const startBubbleAnimationRef = useRef<(bubble: Bubble) => void>(() => {});
+  const handleBubbleMissRef = useRef<(id: string) => void>(() => {});
+  const resetBubblesRef = useRef<(target: string, slowStart?: boolean) => void>(() => {});
+
+  // This bridge function is stable and can be safely used in worklets with runOnJS
+  const onMissBridge = useCallback((id: string) => {
+    handleBubbleMissRef.current(id);
+  }, []);
+
+  const createBubble = useCallback((letter?: string, yIndex: number = 0, slowStart: boolean = false): Bubble => {
+    // Divide screen into lanes to prevent overlapping
+    const laneWidth = (width - spacing.lg * 2) / BUBBLE_COUNT;
+    const laneX = spacing.lg + (yIndex * laneWidth);
+    // Randomize slightly within the lane but keep enough padding
+    const startX = laneX + (Math.random() * (laneWidth - bubbleSize));
+    
+    // Reset the shared value to bottom edge
+    yValues[yIndex].value = height;
+    
+    // If no specific letter is provided, get a random one that is NOT the target
+    const bubbleLetter = letter || getRandomLetter(targetLetterRef.current);
+    
+    return {
+      id: Math.random().toString(36).substring(7),
+      letter: bubbleLetter,
+      x: startX,
+      yIndex: yIndex,
+      size: bubbleSize,
+      speed: slowStart
+        ? Math.random() * 3000 + 15000 // 15-18 seconds for the welcome wave
+        : Math.random() * 4000 + 8000, // 8-12 seconds
+      isPopped: false,
+    };
+  }, [width, height, bubbleSize, getRandomLetter, yValues]);
+
+  const startBubbleAnimation = useCallback((bubble: Bubble) => {
+    const yVal = yValues[bubble.yIndex];
+    // Start exactly at the bottom edge
+    yVal.value = height;
+    yVal.value = withTiming(-bubble.size, { duration: bubble.speed }, (finished) => {
+      if (finished) {
+        runOnJS(onMissBridge)(bubble.id);
+      }
+    });
+  }, [height, yValues, onMissBridge]);
+  startBubbleAnimationRef.current = startBubbleAnimation;
+
+  const handleBubbleMiss = useCallback((id: string) => {
+    setBubbles(prev => {
+      const bubbleIndex = prev.findIndex(b => b.id === id);
+      if (bubbleIndex === -1 || prev[bubbleIndex].isPopped) return prev;
+
+      const bubble = prev[bubbleIndex];
+      const wasTarget = bubble.letter === targetLetterRef.current;
+      
+      if (wasTarget) {
+        // Reset the wave - use setTimeout(0) to break out of current cycle
+        setTimeout(() => {
+          resetBubblesRef.current(targetLetterRef.current);
+        }, 0);
+        return prev;
+      } else {
+        const newBubble = createBubble(undefined, bubble.yIndex);
+        // Start animation immediately in next tick
+        setTimeout(() => {
+          startBubbleAnimationRef.current(newBubble);
+        }, 0);
+        const newBubbles = [...prev];
+        newBubbles[bubbleIndex] = newBubble;
+        return newBubbles;
+      }
+    });
+  }, [createBubble]);
+  handleBubbleMissRef.current = handleBubbleMiss;
+
+  const resetBubbles = useCallback((newTarget: string, slowStart: boolean = false) => {
+    const targetLane = Math.floor(Math.random() * BUBBLE_COUNT);
+
+    const newBubbles = Array.from({ length: BUBBLE_COUNT }).map((_, i) => {
+      const isTarget = i === targetLane;
+      return createBubble(isTarget ? newTarget : undefined, i, slowStart);
+    });
+    setBubbles(newBubbles);
+    setTimeout(() => {
+      newBubbles.forEach(startBubbleAnimationRef.current);
+    }, 0);
+  }, [createBubble]);
+  resetBubblesRef.current = resetBubbles;
+
+  const triggerWrongPop = useCallback((bubble: Bubble) => {
+    const boomId = Math.random().toString(36).substring(7);
+    const currentY = yValues[bubble.yIndex].value;
+    setWrongBooms(prev => [
+      ...prev,
+      {
+        id: boomId,
+        x: bubble.x,
+        y: currentY,
+        size: bubble.size,
+      },
+    ]);
+
+    setTimeout(() => {
+      setWrongBooms(prev => prev.filter(boom => boom.id !== boomId));
+    }, 450);
+
+    screenShake.value = withSequence(
+      withTiming(-8, { duration: 45 }),
+      withTiming(8, { duration: 45 }),
+      withTiming(-5, { duration: 45 }),
+      withTiming(0, { duration: 45 })
+    );
+
+    setScore(s => Math.max(0, s - 1));
+    playLetterSound('wrong', soundEnabled);
+
+    setBubbles(prev => {
+      const bubbleIndex = prev.findIndex(b => b.id === bubble.id);
+      if (bubbleIndex === -1) return prev;
+      const replacement = createBubble(undefined, bubble.yIndex);
+      const next = [...prev];
+      next[bubbleIndex] = replacement;
+      setTimeout(() => {
+        startBubbleAnimationRef.current(replacement);
+      }, 0);
+      return next;
+    });
+  }, [createBubble, screenShake, soundEnabled, yValues]);
+
+  useEffect(() => {
+    if (isWinning || !isFocused || !introReady) return;
+    const timer = setTimeout(() => {
+      playLetterSound(targetLetter, soundEnabled);
+      setLastInteraction(Date.now());
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [introReady, targetLetter, isWinning, isFocused, lastInteraction, soundEnabled]);
+
+  const handlePop = (bubble: Bubble) => {
+    if (bubble.isPopped) return;
+    setLastInteraction(Date.now());
+
+    if (bubble.letter === targetLetter) {
+      playLetterSound('correct', soundEnabled);
+      setScore(s => s + 1);
+      
+      // Mark as popped
+      setBubbles(prev => prev.map(b => b.id === bubble.id ? { ...b, isPopped: true } : b));
+      
+      // Add current target to used letters
+      setUsedLetters(prev => [...prev, targetLetter]);
+      
+      // Stop animation for this bubble
+      yValues[bubble.yIndex].value = yValues[bubble.yIndex].value; // Stop current animation
+      
+      // Pick new target and restart bubbles after a small delay
+      setTimeout(() => {
+        if (score + 1 >= WIN_TARGET) {
+          showWinEffect();
+        } else {
+          setUsedLetters(prev => {
+            const next = getRandomLetter(prev);
+            setTargetLetter(next);
+            playLetterSound(next, soundEnabled);
+            resetBubbles(next);
+            return prev;
+          });
+        }
+      }, 500);
+    } else {
+      triggerWrongPop(bubble);
+    }
+  };
+
+  const showWinEffect = useCallback(() => {
+    setIsWinning(true);
+    setWrongBooms([]);
+    playBackgroundMusic(false, 'play');
+    
+    winScale.value = withSpring(1);
+    winJump.value = withRepeat(
+      withSequence(withTiming(-20, { duration: 300 }), withTiming(0, { duration: 300 })),
+      -1,
+      true
+    );
+
+    playAlphabetSong(soundEnabled, () => {
+      // Logic for play again if needed
+    });
+
+    const letterTimings: { [key: string]: number } = {
+      'A': 500, 'B': 1200, 'C': 1900, 'D': 2600, 'E': 3300, 'F': 4000, 'G': 4700,
+      'H': 5200, 'I': 5700, 'J': 6200, 'K': 6700, 'L': 7200, 'M': 7600, 'N': 8000, 'O': 8400, 'P': 8800,
+      'Q': 9400, 'R': 10200, 'S': 11000, 'T': 11800, 'U': 12600, 'V': 13400,
+      'W': 14400, 'X': 15400, 'Y': 16400, 'Z': 17400
+    };
+
+    ALPHABET.forEach(letter => {
+      const t = setTimeout(() => {
+        setHighlightedWinLetter(letter);
+      }, letterTimings[letter]);
+      winTimeouts.current.push(t);
+    });
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    if (isFocused && width > 0 && height > 0) {
+      setIntroReady(false);
+      setWrongBooms([]);
+      loadSettings().then(s => {
+        setSettings(s);
+        playBackgroundMusic(s.bgMusicEnabled, 'play');
+        const first = getRandomLetter();
+        setTargetLetter(first);
+        setUsedLetters([]);
+        resetBubbles(first, true);
+        playScreenIntro('bubblePop', s.soundEnabled, () => {
+          setIntroReady(true);
+          playLetterSound(first, s.soundEnabled);
+          setLastInteraction(Date.now());
+        });
+      });
+    } else {
+      setIntroReady(false);
+      setWrongBooms([]);
+      playBackgroundMusic(false, 'play');
+      stopSound();
+      stopAlphabetSong();
+      winTimeouts.current.forEach(clearTimeout);
+    }
+    return () => {
+      stopSound();
+      stopAlphabetSong();
+      winTimeouts.current.forEach(clearTimeout);
+    };
+  }, [isFocused, width, height]);
+
+  const handleRestart = () => {
+    setIsWinning(false);
+    setWrongBooms([]);
+    setScore(0);
+    setUsedLetters([]);
+    const next = getRandomLetter([]);
+    setTargetLetter(next);
+    resetBubbles(next);
+  };
+
+  return (
+    <View style={styles.container}>
+      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover">
+        <View style={styles.overlay} />
+        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+          <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
+            <PrimaryButton
+              label="←"
+              onPress={() => navigation.goBack()}
+              variant="secondary"
+              size="small"
+              style={StyleSheet.flatten([styles.backButton, isCompactLandscape && styles.backButtonCompact])}
+            />
+            <TouchableOpacity 
+              style={[styles.targetContainer, isCompactLandscape && styles.targetContainerCompact]}
+              onPress={() => playLetterSound(targetLetter, soundEnabled)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.targetLabel, isCompactLandscape && styles.targetLabelCompact]}>Listen and pop:</Text>
+              <Text style={styles.targetLetter}>🔊</Text>
+            </TouchableOpacity>
+            <View style={[styles.scoreBadge, isCompactLandscape && styles.scoreBadgeCompact]}>
+              <Text style={[styles.scoreText, isCompactLandscape && styles.scoreTextCompact]}>{score}/{WIN_TARGET}</Text>
+            </View>
+          </View>
+        </SafeAreaView>
+
+        <Animated.View style={[styles.bubbleArea, bubbleAreaShakeStyle]} pointerEvents="box-none">
+          {!isWinning && bubbles.map(bubble => (
+            <BubbleItem 
+              key={bubble.id} 
+              bubble={bubble} 
+              yValue={yValues[bubble.yIndex]} 
+              onPop={handlePop} 
+            />
+          ))}
+          {wrongBooms.map(boom => (
+            <WrongBoomItem key={boom.id} boom={boom} />
+          ))}
+        </Animated.View>
+
+        {isWinning && (
+          <Animated.View style={[styles.winOverlay, isCompactLandscape && styles.winOverlayCompact, winOverlayStyle]}>
+            <PrimaryButton
+              label="Lobby"
+              onPress={() => navigation.popTo('WorldMap')}
+              variant="secondary"
+              size="small"
+              style={StyleSheet.flatten([styles.lobbyButton, isCompactLandscape && styles.lobbyButtonCompact])}
+            />
+            <Text style={styles.winTitle}>Winner! 🎈</Text>
+            <View style={[styles.winGrid, isCompactLandscape && styles.winGridCompact]}>
+              {ALPHABET_DATA.map(data => (
+                <Animated.View
+                  key={data.char}
+                  style={[
+                    styles.winLetterItem,
+                    isCompactLandscape && styles.winLetterItemCompact,
+                    highlightedWinLetter === data.char && styles.highlightedLetter,
+                    winJumpStyle
+                  ]}
+                >
+                  <Text style={[styles.winLetterText, isCompactLandscape && styles.winLetterTextCompact]}>{data.char}</Text>
+                </Animated.View>
+              ))}
+            </View>
+            {highlightedWinLetter === 'Z' && (
+              <PrimaryButton
+                label="Play Again"
+                onPress={handleRestart}
+                style={StyleSheet.flatten([styles.restartButton, isCompactLandscape && styles.restartButtonCompact])}
+              />
+            )}
+          </Animated.View>
+        )}
+      </ImageBackground>
+    </View>
+  );
+};
+
+type BubbleItemProps = {
+  bubble: Bubble;
+  yValue: SharedValue<number>;
+  onPop: (b: Bubble) => void;
+};
+
+type WrongBoomItemProps = {
+  boom: WrongBoom;
+};
+
+const BubbleItem = ({
+  bubble,
+  yValue,
+  onPop,
+}: BubbleItemProps) => {
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: yValue.value }],
+    left: bubble.x,
+  }));
+
+  if (bubble.isPopped) return null;
+
+  return (
+    <Animated.View style={[styles.bubbleContainer, animatedStyle]}>
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={() => onPop(bubble)}
+        style={[styles.bubble, { width: bubble.size, height: bubble.size, borderRadius: bubble.size / 2 }]}
+      >
+        <View style={styles.bubbleShineMain} />
+        <View style={styles.bubbleShineSecondary} />
+        <Text style={[styles.bubbleText, { fontSize: Math.round(bubble.size * 0.38), lineHeight: Math.round(bubble.size * 0.42) }]}>
+          {bubble.letter}
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
+
+const WrongBoomItem = ({ boom }: WrongBoomItemProps) => {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(1, { duration: 380 });
+  }, []);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: 1 - progress.value,
+    transform: [
+      { translateY: -22 * progress.value },
+      { scale: 0.85 + progress.value * 0.55 },
+    ],
+    left: boom.x,
+    top: boom.y,
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.wrongBoom,
+        animatedStyle,
+        {
+          width: boom.size,
+          height: boom.size,
+          borderRadius: boom.size / 2,
+        },
+      ]}
+    >
+      <Text style={styles.wrongBoomText}>💥</Text>
+    </Animated.View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  backgroundImage: {
+    flex: 1,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  safeArea: {
+    flex: 0,
+    zIndex: 10,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  headerCompact: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+  },
+  backButton: {
+    minWidth: 44,
+  },
+  backButtonCompact: {
+    minWidth: 70,
+  },
+  targetContainer: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xs,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+  targetContainerCompact: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  targetLabel: {
+    fontSize: 12,
+    color: colors.textLight,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  targetLabelCompact: {
+    fontSize: 10,
+    letterSpacing: 0.7,
+  },
+  targetLetter: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: colors.primary,
+  },
+  targetLetterCompact: {
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  scoreBadge: {
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 15,
+  },
+  scoreBadgeCompact: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  scoreText: {
+    color: '#FFF',
+    fontWeight: '900',
+    fontSize: 18,
+  },
+  scoreTextCompact: {
+    fontSize: 16,
+    lineHeight: 18,
+  },
+  bubbleArea: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 100,
+  },
+  bubbleContainer: {
+    position: 'absolute',
+  },
+  wrongBoom: {
+    position: 'absolute',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 159, 67, 0.35)',
+    borderWidth: 2,
+    borderColor: 'rgba(255, 99, 72, 0.75)',
+  },
+  wrongBoomText: {
+    fontSize: isPad ? 42 : 28,
+  },
+  bubble: {
+    backgroundColor: 'rgba(135, 206, 250, 0.45)', // Semi-transparent soap bubble
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#FFF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.6,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  bubbleShineMain: {
+    position: 'absolute',
+    top: '15%',
+    left: '20%',
+    width: '35%',
+    height: '25%',
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    borderRadius: 20,
+    transform: [{ rotate: '-15deg' }],
+  },
+  bubbleShineSecondary: {
+    position: 'absolute',
+    bottom: '15%',
+    right: '25%',
+    width: '12%',
+    height: '12%',
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    borderRadius: 10,
+  },
+  bubbleText: {
+    fontSize: isPad ? 44 : 36,
+    fontWeight: '900',
+    color: '#FFF',
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  winOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 200,
+  },
+  winOverlayCompact: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.lg,
+  },
+  winTitle: {
+    fontSize: 48,
+    fontWeight: '900',
+    color: colors.accent,
+    marginBottom: spacing.xl,
+  },
+  winTitleCompact: {
+    fontSize: 32,
+    marginBottom: spacing.md,
+  },
+  winGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  winGridCompact: {
+    paddingHorizontal: spacing.md,
+  },
+  winLetterItem: {
+    width: isPad ? 60 : 40,
+    height: isPad ? 60 : 40,
+    margin: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  winLetterItemCompact: {
+    width: 32,
+    height: 32,
+    margin: 3,
+  },
+  winLetterText: {
+    fontSize: isPad ? 24 : 18,
+    fontWeight: '900',
+    color: '#FFF',
+  },
+  winLetterTextCompact: {
+    fontSize: 15,
+    lineHeight: 18,
+  },
+  highlightedLetter: {
+    backgroundColor: colors.accent,
+    transform: [{ scale: 1.2 }],
+  },
+  restartButton: {
+    marginTop: spacing.xl,
+    minWidth: 180,
+  },
+  restartButtonCompact: {
+    marginTop: spacing.md,
+    minWidth: 150,
+  },
+  lobbyButton: {
+    position: 'absolute',
+    top: spacing.xl,
+    left: spacing.lg,
+    zIndex: 10,
+  },
+  lobbyButtonCompact: {
+    top: spacing.md,
+    left: spacing.md,
+  },
+});

@@ -1,61 +1,42 @@
 # Audio Files
 
-This directory must contain 26 MP3 files for the letter sounds:
-- a.mp3
-- b.mp3
-- c.mp3
-- ... (d through y)
-- z.mp3
+This directory contains the audio assets used by the ABC Learning app.
 
-Each file should contain the clear pronunciation of the letter (e.g., "Aaa" for A, "Bbb" for B, etc.).
+## Current Audio Files
 
-## How to Add Audio Files
+### Letter Sounds (A-Z)
+- Pronunciation of each letter.
+- Examples: `a.wav`, `b.wav`, `c.wav`, etc.
+- **Note**: Some files are capitalized: `L.wav`, `M.wav`.
 
-1. **Get High-Quality Audio Files**
-   - Download or record clear letter pronunciations
-   - Recommended: Use text-to-speech services like:
-     - Google Text-to-Speech
-     - Amazon Polly
-     - Apple Voice (Mac built-in)
-   
-2. **File Format Requirements**
-   - Format: MP3
-   - Sample Rate: 44.1 kHz or higher
-   - Bitrate: 128 kbps or higher
-   - Duration: 0.5-2 seconds per file
+### Word Sounds (A-Z)
+- Full word pronunciation associated with each letter.
+- Examples: `Apple.wav`, `Ball.wav`, `CAt.wav`, `Whale.wav`, `zebra.wav`.
 
-3. **Quick Setup Using Text-to-Speech (macOS)**
-   ```bash
-   # For letter A
-   say -o a.aiff "Aaa"
-   ffmpeg -i a.aiff a.mp3
-   ```
+### UI & Background
+- `bg_music.mp3`: Play screen background music.
+- `home_bg_music.mp3`: Home screen background music.
+- `alphabet-song.mp3`: The ABC song played after completing the alphabet.
+- `correct.mp3`: Sound for correct letter placement.
+- `wrong.mp3`: Sound for incorrect letter placement.
+- `sparkle.mp3`: Winning effect sound.
 
-4. **Quick Setup Using Online Tools**
-   - Visit: https://www.naturalreaders.com/online/
-   - Select language and voice
-   - Type the letter name (e.g., "Aaa")
-   - Download as MP3
-   - Save to this directory
+### Color Closet
+- `dress-up/`: 100 offline color-and-item prompts, covering all ten clothing/accessory types and ten colors, matched to the girl's mode-intro voice. Includes watch prompts for the step before the backpack. Prompts repeat after a four-second listening pause until the child answers.
+- `dress-up/`: nine varied correct-answer phrases, including “Well done!”, “Great listening!”, and “Perfect match!”, plus “You did it! Your outfit is ready!” at completion. All use the same girl's voice as the clothing prompts.
+- All Color Closet speech uses the same mode-intro voice reference as Bingo's greeting and setup instructions.
+- See `dress-up/README.md` and `dress-up/manifest.json` for sources and generation details.
 
-5. **File Naming**
-   - Must be lowercase: a.mp3, b.mp3, c.mp3, etc.
-   - No spaces in filenames
+## Format & Requirements
 
-## Testing Audio
+### Alphabet Bingo
+- `bingo/`: offline “Welcome to Alphabet Bingo!”, both setup instructions, and “Yay, Bingo!”,
+  matched from the girl's existing mode-intro recordings. See `bingo/README.md`
+  and `bingo/manifest.json` for the source recordings and generation details.
+- Uses `bingo/correct.wav`, a quiet 0.28-second correct-answer chime. Reuses the A–Z letter-name recordings and existing wrong-answer effect. Wins say “Yay, Bingo!” while drawing the winning line, then choose one of the nine girl-voice praise recordings shared with Color Closet.
+- Missing letter recordings fall back to speech. Mute or unavailable speech enables
+  written clues. See [the Bingo guide](../../docs/alphabet-bingo.md) for details.
 
-After adding files:
-1. Go to Settings screen
-2. Click "Test Sound (A)" button
-3. Should hear the pronunciation
-4. If no sound, check:
-   - File exists: `assets/sounds/a.mp3`
-   - File format: MP3 (not WAV or other)
-   - Device volume is on
-   - Sound enabled in Settings
-
-## Alternative: Use a Pre-made Package
-
-Consider using a ready-made collection:
-- https://github.com/google/material-design-icons has some audio assets
-- YouTube video tutorials often have letter pronunciation audio
+- **Letter & Word Sounds**: Mostly `.wav` format.
+- **Music & Effects**: Mostly `.mp3` format.
+- The filenames are case-sensitive and must match the mappings in `src/audio/audio.ts`.

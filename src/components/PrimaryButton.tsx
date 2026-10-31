@@ -3,6 +3,7 @@ import {
   TouchableOpacity,
   Text,
   StyleSheet,
+  StyleProp,
   ViewStyle,
   TextStyle,
   ActivityIndicator,
@@ -18,7 +19,7 @@ interface PrimaryButtonProps {
   loading?: boolean;
   variant?: 'primary' | 'secondary' | 'success' | 'danger' | 'accent';
   size?: 'small' | 'medium' | 'large';
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   glow?: boolean;
 }
 
@@ -97,6 +98,8 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[buttonStyle, style]}
       onPress={onPress}
       disabled={disabled || loading}

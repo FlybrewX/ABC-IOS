@@ -1,0 +1,92 @@
+appId: com.abctouchandmove.app
+name: Real native App Store captures
+---
+- launchApp:
+    clearState: true
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "World Map"
+    timeout: 60000
+- takeScreenshot: diagnostics/${FAMILY}_home
+- tapOn:
+    text: "World Map"
+    retryTapIfNoChange: true
+- takeScreenshot: diagnostics/${FAMILY}_after_world_map
+- extendedWaitUntil:
+    visible: "Alphabet Bingo"
+    timeout: 30000
+- tapOn: "Alphabet Bingo"
+- extendedWaitUntil:
+    visible:
+      id: "bingo-sound"
+    timeout: 20000
+- tapOn:
+    id: "bingo-sound"
+- tapOn: "Main Menu"
+- tapOn:
+    id: "home-music"
+- tapOn: "World Map"
+- extendedWaitUntil:
+    visible: "Picture Match"
+    timeout: 30000
+- assertVisible: "Picture Match"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: ${FAMILY}_01_world_map
+- tapOn: "^Touch & Move$"
+- extendedWaitUntil:
+    visible: "ABC Learning"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${FAMILY}_02_touch_move
+- tapOn: "\u2190"
+- tapOn: "Letter Tracing"
+- extendedWaitUntil:
+    visible: ".*Stroke 1/.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: ${FAMILY}_03_letter_tracing
+- tapOn: "\u2190"
+- tapOn: "Picture Match"
+- extendedWaitUntil:
+    visible: "Match the Letter"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: ${FAMILY}_04_picture_match
+- tapOn: "^Back$"
+- tapOn: "Color Closet"
+- extendedWaitUntil:
+    visible: "Find the .* T-shirt!"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: ${FAMILY}_05_color_closet
+- tapOn: "Back to World Map"
+- tapOn: "Alphabet Bingo"
+- tapOn:
+    id: "bingo-mode-uppercase"
+- tapOn:
+    id: "bingo-size-3"
+- repeat:
+    times: 2
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "bingo-written-clue"
+          timeout: 15000
+      - copyTextFrom:
+          id: "bingo-written-clue"
+      - evalScript: ${output.calledLetter = maestro.copiedText.replace('Find ', '').trim()}
+      - tapOn: ${'Uppercase ' + output.calledLetter}
+      - waitForAnimationToEnd:
+          timeout: 2000
+- extendedWaitUntil:
+    visible:
+      id: "bingo-written-clue"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: ${FAMILY}_06_alphabet_bingo

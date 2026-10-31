@@ -1,0 +1,26 @@
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RouteProp } from '@react-navigation/native';
+
+export type RootStackParamList = {
+  Home: undefined;
+  Play: { letter?: string };
+  ImageMode: { letter?: string };
+  WorldMap: undefined;
+  BubblePop: undefined;
+  Settings: { initialTab?: 'game' | 'subs' | 'help' };
+  LetterTracing: { letter?: string };
+  CleanLetter: { letter?: string };
+  MusicTiles: { letter?: string };
+  LetterPeekaboo: { letter?: string };
+  LetterImageLanes: { letter?: string };
+  ColorDressUp: undefined;
+  AlphabetBingo: undefined;
+  Paywall: { initialAction?: string; parentApprovedRestore?: boolean } | undefined;
+};
+
+export type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+export type BaseScreenProps<T extends keyof RootStackParamList> = {
+  navigation: NavigationProp;
+  route: RouteProp<RootStackParamList, T>;
+};
