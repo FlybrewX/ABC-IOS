@@ -1,6 +1,7 @@
 /** Fit every activity into the measured space below the map's phone header. */
 export const getWorldMapGridLayout = (width: number, height: number, count: number, landscape: boolean) => {
-  const columns = Math.min(landscape ? 4 : 2, Math.max(1, count));
+  // Landscape uses 4 columns, or 5 once there are more than 12 games, so rows stay tall enough.
+  const columns = Math.min(landscape ? (count > 12 ? 5 : 4) : 2, Math.max(1, count));
   const rows = Math.max(1, Math.ceil(count / columns));
   const gap = 8;
   const cardWidth = Math.floor(Math.max(0, width - gap * (columns - 1)) / columns);

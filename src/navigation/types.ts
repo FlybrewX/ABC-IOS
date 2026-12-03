@@ -19,6 +19,9 @@ export type RootStackParamList = {
   HungryMonster: undefined;
   MemoryCards: undefined;
   AlphabetTrain: undefined;
+  StarCatcher: undefined;
+  EchoDrums: undefined;
+  LetterGarden: undefined;
   Paywall: { initialAction?: string; parentApprovedRestore?: boolean; lockedActivity?: string } | undefined;
 };
 

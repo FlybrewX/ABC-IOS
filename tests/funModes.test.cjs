@@ -143,3 +143,55 @@ test("today's letter can lead every round generator", () => {
   // Without a featured letter the previous target is never repeated.
   assert.notEqual(m.monsterRound(1, 0, 'Q', Math.random, 'Q').target, 'Q');
 });
+
+test('star catcher: targets lead with today\'s letter and never fall as their own distractor', () => {
+  for (let seed = 1; seed < 200; seed += 1) {
+    for (const level of [1, 2, 3]) {
+      const r = plain(m.catcherRound(level, seeded(seed), seed % 2 ? 'M' : undefined));
+      assert.equal(r.targets.length, level === 1 ? 2 : 3);
+      assert.equal(new Set(r.targets).size, r.targets.length);
+      if (seed % 2) assert.equal(r.targets[0], 'M');
+      r.distractors.forEach((d, i) => {
+        assert.equal(d.length, level === 1 ? 1 : level === 2 ? 2 : 3);
+        assert.ok(!d.includes(r.targets[i]));
+      });
+    }
+  }
+  // Two wrong stars in a row always bring the target next.
+  assert.equal(m.nextStarLetter('A', ['B'], 2, () => 0.99), 'A');
+  assert.equal(m.nextStarLetter('A', ['B'], 0, () => 0.99), 'B');
+  assert.ok(m.catcherSpeed(3).fallMs < m.catcherSpeed(1).fallMs);
+});
+
+test('echo drums: patterns grow, use real drums and never repeat a drum back to back', () => {
+  for (let seed = 1; seed < 200; seed += 1) {
+    for (const level of [1, 2, 3]) {
+      const r = plain(m.drumsRound(level, seeded(seed), 'K'));
+      assert.equal(r.letters.length, level === 1 ? 3 : 4);
+      assert.equal(new Set(r.letters).size, r.letters.length);
+      assert.equal(r.letters[r.patterns[0][0]], 'K');
+      let last = 0;
+      for (const pattern of r.patterns) {
+        assert.ok(pattern.length >= last);
+        last = pattern.length;
+        pattern.forEach((d, i) => {
+          assert.ok(d >= 0 && d < r.letters.length);
+          if (i > 0) assert.notEqual(d, pattern[i - 1]);
+        });
+      }
+    }
+  }
+});
+
+test('letter garden: every pot is asked for once, today\'s letter first', () => {
+  for (let seed = 1; seed < 200; seed += 1) {
+    for (const level of [1, 2, 3]) {
+      const r = plain(m.gardenRound(level, seeded(seed), seed % 2 ? 'G' : undefined));
+      assert.equal(r.pots.length, level + 2);
+      assert.equal(new Set(r.pots).size, r.pots.length);
+      assert.deepEqual([...r.order].sort(), [...r.pots].sort());
+      if (seed % 2) assert.equal(r.order[0], 'G');
+    }
+  }
+  assert.ok(m.gardenGrowMs(3) > m.gardenGrowMs(1));
+});

@@ -45,3 +45,15 @@ test('adding an activity allocates another row instead of pushing the grid beyon
   assert(grid.cardHeight * grid.rows + grid.gap * (grid.rows - 1) <= 297);
   assert(grid.cardWidth * grid.columns + grid.gap * (grid.columns - 1) <= 732);
 });
+
+test('fourteen games fit a phone landscape in three rows of five', () => {
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440]]) {
+    const w = width - 24, h = height - 72;
+    const grid = layout.getWorldMapGridLayout(w, h, 14, true);
+    assert.equal(grid.columns, 5);
+    assert.equal(grid.rows, 3);
+    assert(grid.cardWidth * 5 + grid.gap * 4 <= w);
+    assert(grid.cardHeight * 3 + grid.gap * 2 <= h);
+    assert(grid.bubbleSize + 50 <= grid.cardHeight);
+  }
+});

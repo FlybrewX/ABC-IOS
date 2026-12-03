@@ -25,11 +25,12 @@ test('the whole open book fits on every landscape screen at 3:2', () => {
   }
 });
 
-test('all stickers fit on the right page as a 4 x 4 grid with labels', () => {
+test('all stickers fit on the right page in a grid big enough to tap', () => {
   for (const [w, h, side, bottom] of SCREENS) {
     const l = layout.getStickerBookLayout(w - side * 2 - 128, h - bottom - 12);
-    const gridW = l.slot * 4 + l.gap * 3;
-    const gridH = (l.slot + l.labelHeight) * 4 + l.gap * 3;
+    assert(l.columns * l.rows >= 18, `${w}x${h} only ${l.columns * l.rows} places for 18 stickers`);
+    const gridW = l.slot * l.columns + l.gap * (l.columns - 1);
+    const gridH = (l.slot + l.labelHeight) * l.rows + l.gap * (l.rows - 1);
     assert(gridW <= l.page.width, `${w}x${h} width ${gridW} > ${l.page.width}`);
     assert(gridH <= l.page.height, `${w}x${h} height ${gridH} > ${l.page.height}`);
     assert(l.slot >= 36, `${w}x${h} slot ${l.slot} too small to tap`);

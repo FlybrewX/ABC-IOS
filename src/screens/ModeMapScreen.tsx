@@ -78,7 +78,7 @@ type BubbleConfig = {
   id: ActivityId;
   label: string;
   target: 'Play' | 'ImageMode' | 'BubblePop' | 'LetterTracing' | 'LetterPeekaboo' | 'LetterImageLanes' | 'ColorDressUp' | 'AlphabetBingo'
-    | 'HungryMonster' | 'MemoryCards' | 'AlphabetTrain';
+    | 'HungryMonster' | 'MemoryCards' | 'AlphabetTrain' | 'StarCatcher' | 'EchoDrums' | 'LetterGarden';
   /** Map artwork; when absent, `emoji` is drawn on a coloured bubble until the art arrives. */
   image?: any;
   emoji?: string;
@@ -224,6 +224,45 @@ const BUBBLES: BubbleConfig[] = [
     size: 150,
     drift: 10,
     duration: 2400,
+  },
+  {
+    id: 'catcher',
+    label: 'Star Catcher',
+    target: 'StarCatcher',
+    emoji: '🌠',
+    tint: ['#4B4FB8', '#26256B'],
+    description: 'Slide the basket to catch the right letter stars',
+    top: 60,
+    left: 1800,
+    size: 150,
+    drift: 12,
+    duration: 2200,
+  },
+  {
+    id: 'drums',
+    label: 'Echo Drums',
+    target: 'EchoDrums',
+    emoji: '🥁',
+    tint: ['#FFD2A1', '#FF8A4C'],
+    description: 'Listen to the drums and tap them back',
+    top: 290,
+    left: 1800,
+    size: 150,
+    drift: 11,
+    duration: 2350,
+  },
+  {
+    id: 'garden',
+    label: 'Letter Garden',
+    target: 'LetterGarden',
+    emoji: '🌻',
+    tint: ['#D6F5C9', '#7ACB6A'],
+    description: 'Water the right pot and watch it bloom',
+    top: 175,
+    left: 2080,
+    size: 150,
+    drift: 10,
+    duration: 2250,
   },
 ];
 
@@ -412,7 +451,8 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
     }
 
     if (bubble.target === 'BubblePop' || bubble.target === 'ColorDressUp' || bubble.target === 'AlphabetBingo'
-      || bubble.target === 'HungryMonster' || bubble.target === 'MemoryCards' || bubble.target === 'AlphabetTrain') {
+      || bubble.target === 'HungryMonster' || bubble.target === 'MemoryCards' || bubble.target === 'AlphabetTrain'
+      || bubble.target === 'StarCatcher' || bubble.target === 'EchoDrums' || bubble.target === 'LetterGarden') {
       navigation.navigate(bubble.target);
       return;
     }

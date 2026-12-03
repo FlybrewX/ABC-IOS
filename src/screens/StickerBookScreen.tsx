@@ -59,7 +59,9 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
             {progress.childName ? `${titleCase(progress.childName)}'s ${stage.name}` : stage.name}
           </Text>
           <Text style={[styles.petLine, small && styles.petLineSmall]} numberOfLines={2}>
-            {selected && !selected.earned(progress) ? `To get this sticker: ${selected.hint}` : stage.line}
+            {selected && !selected.earned(progress)
+              ? `To get this sticker: ${selected.hint}`
+              : selected && labelHeight === 0 ? `${selected.emoji} ${selected.label}` : stage.line}
           </Text>
           {nextStage && (
             <View style={styles.growBar} accessibilityLabel={`Pet growth ${Math.round(petGrowth(progress) * 100)} percent`}>
@@ -68,7 +70,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
           )}
         </View>
 
-        {/* Right page: 4 × 4 sticker grid */}
+        {/* Right page: the sticker grid (5 × 4, or 4 × 5 on the smallest phones) */}
         <View style={[styles.page, styles.grid, { left: page.rightX, top: page.top, width: page.width, height: page.height, rowGap: gap, columnGap: gap }]}>
           {STICKERS.map(sticker => {
             const earned = sticker.earned(progress);
@@ -98,9 +100,11 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
                 ) : (
                   <Image source={STICKER_SLOT_IMAGE} style={{ width: slot, height: slot, opacity: locked ? 0.4 : 0.85 }} resizeMode="contain" />
                 )}
-                <Text style={[styles.slotLabel, { height: labelHeight, fontSize: small ? 9 : 11 }]} numberOfLines={1}>
-                  {earned ? sticker.label : ''}
-                </Text>
+                {labelHeight > 0 && (
+                  <Text style={[styles.slotLabel, { height: labelHeight, fontSize: small ? 9 : 11 }]} numberOfLines={1}>
+                    {earned ? sticker.label : ''}
+                  </Text>
+                )}
               </TouchableOpacity>
             );
           })}

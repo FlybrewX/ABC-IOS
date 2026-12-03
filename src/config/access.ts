@@ -23,11 +23,15 @@ export type ActivityId =
   | 'bingo'
   | 'monster'
   | 'memory'
-  | 'train';
+  | 'train'
+  | 'catcher'
+  | 'drums'
+  | 'garden';
 
 /** Every activity on the World Map; its length is the game count shown to parents. */
 export const ALL_ACTIVITY_IDS: readonly ActivityId[] = [
   'touch', 'image', 'bubble', 'tracing', 'peekaboo', 'lanes', 'dressUp', 'bingo', 'monster', 'memory', 'train',
+  'catcher', 'drums', 'garden',
 ];
 export const TOTAL_ACTIVITIES = ALL_ACTIVITY_IDS.length;
 
@@ -46,6 +50,9 @@ export const ACTIVITY_NAMES: Record<ActivityId, string> = {
   monster: 'Hungry Monster',
   memory: 'Memory Cards',
   train: 'Alphabet Train',
+  catcher: 'Star Catcher',
+  drums: 'Echo Drums',
+  garden: 'Letter Garden',
 };
 
 /** The games the purchase opens, in World Map order. */

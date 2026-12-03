@@ -186,7 +186,10 @@ export type ScreenIntroId =
   | 'imageLanes'
   | 'monster'
   | 'memory'
-  | 'train';
+  | 'train'
+  | 'catcher'
+  | 'drums'
+  | 'garden';
 
 const SCREEN_INTRO_SOUNDS: Record<ScreenIntroId, any> = {
   play: require('../../assets/sounds/intro_play.mp3'),
@@ -200,6 +203,9 @@ const SCREEN_INTRO_SOUNDS: Record<ScreenIntroId, any> = {
   monster: require('../../assets/sounds/intro_monster.wav'),
   memory: require('../../assets/sounds/intro_memory.wav'),
   train: require('../../assets/sounds/intro_train.wav'),
+  catcher: require('../../assets/sounds/intro_catcher.wav'),
+  drums: require('../../assets/sounds/intro_drums.wav'),
+  garden: require('../../assets/sounds/intro_garden.wav'),
 };
 
 const clearIntroStatusSubscription = () => {

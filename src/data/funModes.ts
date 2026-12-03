@@ -1,4 +1,5 @@
-// Round generators for Hungry Monster, Memory Cards and Alphabet Train.
+// Round generators for Hungry Monster, Memory Cards, Alphabet Train, Star Catcher,
+// Echo Drums and Letter Garden.
 // Pure functions so they can be unit tested (tests/funModes.test.cjs).
 
 export const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -151,4 +152,104 @@ export const trainRound = (level: number, random: Random = Math.random, feature?
   const missing = gaps.map(i => cars[i]);
   const distractors = pickLetters(shape.choices - missing.length, cars, random);
   return { cars, gaps, choices: shuffle([...missing, ...distractors], random), small: level >= 5 };
+};
+
+// ---- Star Catcher ------------------------------------------------------------------
+
+export const CATCHER_MAX_LEVEL = 3;
+export const CATCHES_PER_TARGET = 3;
+
+export type CatcherRound = {
+  /** The letters to catch, in turn; each needs CATCHES_PER_TARGET catches. */
+  targets: string[];
+  /** Other letters that fall alongside each target (same index as targets). */
+  distractors: string[][];
+};
+
+export type CatcherSpeed = {
+  /** Milliseconds for a star to fall the full height of the sky. */
+  fallMs: number;
+  /** Milliseconds between new stars. */
+  spawnMs: number;
+  /** Most stars in the sky at once. */
+  maxStars: number;
+};
+
+export const catcherSpeed = (level: number): CatcherSpeed =>
+  level <= 1 ? { fallMs: 5200, spawnMs: 1700, maxStars: 3 }
+    : level === 2 ? { fallMs: 4300, spawnMs: 1400, maxStars: 4 }
+      : { fallMs: 3600, spawnMs: 1150, maxStars: 4 };
+
+/** Level 1: 2 targets, 1 other letter falling. Level 2: 3 targets, 2 others. Level 3: 3 targets, 3 others. */
+export const catcherRound = (level: number, random: Random = Math.random, feature?: string): CatcherRound => {
+  const count = level <= 1 ? 2 : 3;
+  const others = level <= 1 ? 1 : level === 2 ? 2 : 3;
+  const targets = feature ? [feature, ...pickLetters(count - 1, [feature], random)] : pickLetters(count, [], random);
+  return { targets, distractors: targets.map(t => pickLetters(others, [t], random)) };
+};
+
+/**
+ * Which letter the next star carries. Never more than two wrong stars in a row, so the
+ * child always gets a fair chance soon.
+ */
+export const nextStarLetter = (target: string, distractors: string[], wrongInARow: number, random: Random = Math.random) =>
+  wrongInARow >= 2 || random() < 0.45 ? target : distractors[Math.floor(random() * distractors.length)];
+
+// ---- Echo Drums --------------------------------------------------------------------
+
+export const DRUMS_MAX_LEVEL = 3;
+
+export type DrumsRound = {
+  /** One letter per drum, left to right. */
+  letters: string[];
+  /** Patterns to echo, as drum indexes, shortest first. */
+  patterns: number[][];
+};
+
+const DRUM_PATTERN_LENGTHS: Record<number, number[]> = {
+  1: [1, 2, 2, 3, 3],
+  2: [2, 2, 3, 3, 4],
+  3: [3, 3, 4, 4, 5],
+};
+
+/** Level 1: 3 drums. Levels 2–3: 4 drums. No drum plays twice in a row inside a pattern. */
+export const drumsRound = (level: number, random: Random = Math.random, feature?: string): DrumsRound => {
+  const drums = level <= 1 ? 3 : 4;
+  const letters = shuffle(feature ? [feature, ...pickLetters(drums - 1, [feature], random)] : pickLetters(drums, [], random), random);
+  const featured = feature ? letters.indexOf(feature) : -1;
+  const patterns = (DRUM_PATTERN_LENGTHS[Math.min(DRUMS_MAX_LEVEL, Math.max(1, level))]).map((length, p) => {
+    const pattern: number[] = [];
+    while (pattern.length < length) {
+      // Today's letter opens the first pattern.
+      if (p === 0 && pattern.length === 0 && featured >= 0) { pattern.push(featured); continue; }
+      const options = Array.from({ length: drums }, (_, i) => i).filter(i => i !== pattern[pattern.length - 1]);
+      pattern.push(options[Math.floor(random() * options.length)]);
+    }
+    return pattern;
+  });
+  return { letters, patterns };
+};
+
+// ---- Letter Garden -----------------------------------------------------------------
+
+export const GARDEN_MAX_LEVEL = 3;
+export const GARDENS_PER_ROUND = 2;
+
+export type GardenRound = {
+  /** Letter on each pot, left to right. */
+  pots: string[];
+  /** The order the pots are asked for; every pot once. */
+  order: string[];
+};
+
+/** Milliseconds of holding the watering can to grow a flower all the way. */
+export const gardenGrowMs = (level: number) => (level <= 1 ? 1500 : level === 2 ? 1900 : 2200);
+
+/** Level 1: 3 pots. Level 2: 4 pots. Level 3: 5 pots. */
+export const gardenRound = (level: number, random: Random = Math.random, feature?: string): GardenRound => {
+  const count = level <= 1 ? 3 : level === 2 ? 4 : 5;
+  const letters = feature ? [feature, ...pickLetters(count - 1, [feature], random)] : pickLetters(count, [], random);
+  const pots = shuffle(letters, random);
+  const rest = shuffle(letters.filter(l => l !== feature), random);
+  return { pots, order: feature ? [feature, ...rest] : rest };
 };

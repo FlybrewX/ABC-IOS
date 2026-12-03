@@ -61,6 +61,9 @@ export const STICKERS: Sticker[] = [
   firstWin('monster', 'cookie', '🍪', 'Cookie', 'Hungry Monster'),
   firstWin('memory', 'cards', '🃏', 'Cards', 'Memory Cards'),
   firstWin('train', 'train', '🚂', 'Train', 'Alphabet Train'),
+  firstWin('catcher', 'shooting-star', '🌠', 'Shooting Star', 'Star Catcher'),
+  firstWin('drums', 'drum', '🥁', 'Drum', 'Echo Drums'),
+  firstWin('garden', 'flower', '🌻', 'Sunflower', 'Letter Garden'),
   { id: 'music', emoji: '🎵', label: 'Music', hint: 'Play on 3 different days', earned: p => p.playDays.length >= 3 },
   { id: 'crown', emoji: '👑', label: 'Crown', hint: 'Finish 5 games', earned: p => totalWins(p) >= 5 },
   { id: 'rocket', emoji: '🚀', label: 'Rocket', hint: 'Finish 15 games', earned: p => totalWins(p) >= 15 },
@@ -155,7 +158,9 @@ export const applyWin = (p: Progress, activity: ActivityId, now: Date): WinResul
 // ---- Story map ---------------------------------------------------------------------
 
 /** Journey order on the World Map: the free games first, then the rest. */
-export const JOURNEY: ActivityId[] = ['touch', 'bubble', 'tracing', 'image', 'monster', 'peekaboo', 'memory', 'lanes', 'train', 'dressUp', 'bingo'];
+export const JOURNEY: ActivityId[] = [
+  'touch', 'bubble', 'tracing', 'image', 'monster', 'garden', 'peekaboo', 'memory', 'catcher', 'lanes', 'train', 'drums', 'dressUp', 'bingo',
+];
 
 /** The first open activity on the journey not yet finished, or null when all are done. */
 export const nextAdventure = (p: Progress, isLocked: (id: ActivityId) => boolean) =>

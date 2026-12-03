@@ -1,0 +1,285 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { BaseScreenProps } from '../navigation/types';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
+import { WinCelebration } from '../components/WinCelebration';
+import { DRUMS_MAX_LEVEL, drumsRound, DrumsRound, levelFromWins } from '../data/funModes';
+import { playLetterSound, playSparkleSound } from '../audio/audio';
+import { celebrateWin, recordLetter } from '../storage/progress';
+import { useGameSession } from '../utils/useGameSession';
+import { isPad } from '../utils/device';
+
+const DRUM_COLORS: [string, string][] = [
+  ['#FF6B7F', '#C93D55'],
+  ['#4FA8FF', '#2B74C7'],
+  ['#3FCB8E', '#22935F'],
+  ['#FFB13D', '#C97F12'],
+];
+const BEAT_MS = 850;
+
+/** wait: about to play the pattern. between: an echo just finished, the next one is coming. */
+type Phase = 'wait' | 'listen' | 'play' | 'between';
+
+// Echo Drums: the drums play a little pattern of letters; the child taps it back.
+// Patterns grow from one beat to five. A slip just replays the pattern.
+export const EchoDrumsScreen: React.FC<BaseScreenProps<'EchoDrums'>> = ({ navigation }) => {
+  const { soundEnabled, wins, ready, isFocused, introDone, playIntro } = useGameSession('drums', 'drums');
+  const [stage, setStage] = useState({ width: 0, height: 0 });
+  const [level, setLevel] = useState(1);
+  const [round, setRound] = useState<DrumsRound | null>(null);
+  const [patternIndex, setPatternIndex] = useState(0);
+  const [phase, setPhase] = useState<Phase>('wait');
+  const [step, setStep] = useState(0);
+  const [lit, setLit] = useState(-1);
+  const [hits, setHits] = useState<number[]>([0, 0, 0, 0]);
+  const [banner, setBanner] = useState<string | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
+  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  const guide = useGuide(`${patternIndex}-${step}`);
+
+  const pattern = round?.patterns[patternIndex] ?? [];
+
+  const hit = useCallback((drum: number) => {
+    setHits(h => h.map((v, i) => (i === drum ? v + 1 : v)));
+  }, []);
+
+  const playPattern = useCallback((r: DrumsRound, index: number, delay = 700) => {
+    clearTimers();
+    setPhase('listen');
+    setStep(0);
+    const beats = r.patterns[index];
+    beats.forEach((drum, i) => later(() => {
+      setLit(drum);
+      hit(drum);
+      playLetterSound(r.letters[drum], soundEnabled);
+    }, delay + i * BEAT_MS));
+    later(() => {
+      setLit(-1);
+      setPhase('play');
+    }, delay + beats.length * BEAT_MS);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hit, soundEnabled]);
+
+  const newRound = useCallback((lvl: number, feature?: string) => {
+    clearTimers();
+    setPatternIndex(0);
+    setStep(0);
+    setLit(-1);
+    setPhase('wait');
+    setRound(drumsRound(lvl, Math.random, feature));
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !isFocused) return;
+    const start = levelFromWins(wins, DRUMS_MAX_LEVEL);
+    setLevel(start);
+    newRound(start, todaysLetter());
+    return clearTimers;
+  }, [isFocused, newRound, ready, wins]);
+
+  // The first pattern starts once the spoken intro has finished.
+  useEffect(() => {
+    if (round && introDone && phase === 'wait' && isFocused && !banner) playPattern(round, patternIndex, 600);
+  }, [banner, introDone, isFocused, patternIndex, phase, playPattern, round]);
+
+  const finishRound = useCallback(() => {
+    celebrateWin('drums');
+    const nextLevel = Math.min(level + 1, DRUMS_MAX_LEVEL);
+    playSparkleSound(soundEnabled);
+    playCheer(soundEnabled, 300);
+    setBanner(nextLevel > level ? `Level ${nextLevel}!` : 'What a drummer!');
+    later(() => {
+      setBanner(null);
+      setLevel(nextLevel);
+      newRound(nextLevel);
+    }, 3200);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level, newRound, soundEnabled]);
+
+  const tap = (drum: number) => {
+    if (!round || phase !== 'play' || banner) return;
+    hit(drum);
+    if (drum !== pattern[step]) {
+      // A slip: a soft buzz, then the drums play the pattern again.
+      playLetterSound('wrong', soundEnabled);
+      setPhase('listen');
+      playPattern(round, patternIndex, 1100);
+      return;
+    }
+    playLetterSound(round.letters[drum], soundEnabled);
+    recordLetter(round.letters[drum]);
+    const nextStep = step + 1;
+    setStep(nextStep);
+    if (nextStep < pattern.length) return;
+    // The whole pattern echoed back.
+    setPhase('between');
+    const nextPattern = patternIndex + 1;
+    if (nextPattern >= round.patterns.length) {
+      later(finishRound, 700);
+      return;
+    }
+    const cheer = cheerOnCorrect(soundEnabled, 650);
+    later(() => playSparkleSound(soundEnabled), 450);
+    later(() => {
+      setPatternIndex(nextPattern);
+      setPhase('wait');
+    }, 1300 + cheer);
+  };
+
+  // ---- layout ----
+  const { width: sw, height: sh } = stage;
+  const count = round?.letters.length ?? 3;
+  const gap = sw * 0.04;
+  const drumW = Math.floor(Math.min((sw * 0.78 - gap * (count - 1)) / count, sh * 0.62, isPad ? 230 : 170));
+  const drumH = Math.floor(drumW * 0.95);
+  const rowW = count * drumW + (count - 1) * gap;
+  const drumX = (i: number) => (sw - rowW) / 2 + i * (drumW + gap);
+  const drumTop = Math.max(sh * 0.3, sh - drumH - sh * 0.12);
+  const guideDrum = phase === 'play' ? pattern[step] : undefined;
+  const help = () => { playIntro(); guide.replay(); };
+
+  return (
+    <LinearGradient colors={['#3A1D57', '#6E2C66', '#A2477A']} style={styles.container}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <View style={styles.header}>
+          <View style={styles.headerSide}>
+            <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+            <HelpButton onPress={help} compact={!isPad} />
+          </View>
+          <View style={styles.status} accessibilityLiveRegion="polite">
+            <Text style={styles.statusText} testID="drums-phase">
+              {phase === 'play' ? 'Your turn!' : phase === 'listen' ? 'Listen…' : phase === 'between' ? 'Great echo!' : 'Get ready…'}
+            </Text>
+            <View style={styles.beats}>
+              {pattern.map((_, i) => (
+                <View key={`${patternIndex}-${i}`} style={[styles.beat, (phase === 'play' ? i < step : phase === 'between') && styles.beatOn]} />
+              ))}
+            </View>
+          </View>
+          <ScoreBadge value={patternIndex} total={round?.patterns.length ?? 5} compact={!isPad} label="patterns echoed" />
+        </View>
+
+        <View style={styles.stage} onLayout={e => setStage({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
+          <Curtain side="left" />
+          <Curtain side="right" />
+          <View style={styles.spotlight} />
+          <View style={styles.floor} />
+          {sw > 0 && round && round.letters.map((letter, i) => (
+            <Drum
+              key={`${letter}-${i}`}
+              letter={letter}
+              colors={DRUM_COLORS[i % DRUM_COLORS.length]}
+              x={drumX(i)}
+              top={drumTop}
+              width={drumW}
+              height={drumH}
+              lit={lit === i}
+              hit={hits[i]}
+              active={phase === 'play' && !banner}
+              onPress={() => { guide.poke(); tap(i); }}
+            />
+          ))}
+          {sw > 0 && guideDrum !== undefined && (
+            <GuideHand
+              from={{ x: drumX(guideDrum) + drumW / 2, y: drumTop + drumH * 0.22 }}
+              visible={guide.show && phase === 'play' && !banner}
+            />
+          )}
+        </View>
+      </SafeAreaView>
+      <TodayLetterBadge letter={round && patternIndex === 0 && round.letters[round.patterns[0][0]] === todaysLetter() ? todaysLetter() : null} />
+      <WinCelebration title={banner} subtitle="You echoed every beat!" color="#A2477A" />
+    </LinearGradient>
+  );
+};
+
+const Drum: React.FC<{
+  letter: string; colors: [string, string]; x: number; top: number; width: number; height: number;
+  lit: boolean; hit: number; active: boolean; onPress: () => void;
+}> = ({ letter, colors, x, top, width, height, lit, hit, active, onPress }) => {
+  const squash = useSharedValue(1);
+  const lift = useSharedValue(0);
+  useEffect(() => {
+    if (!hit) return;
+    squash.value = withSequence(withTiming(0.9, { duration: 70 }), withSpring(1, { damping: 6 }));
+    lift.value = withSequence(withTiming(-height * 0.08, { duration: 90 }), withSpring(0, { damping: 7 }));
+  }, [height, hit, lift, squash]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }, { scaleY: squash.value }] }));
+  const skinH = height * 0.34;
+  return (
+    <Animated.View entering={FadeIn.duration(300)} style={[styles.drumWrap, { left: x, top, width, height }, style]}>
+      <Pressable
+        onPressIn={onPress}
+        disabled={!active}
+        accessibilityRole="button"
+        accessibilityLabel={`Drum ${letter}`}
+        testID={`drum-${letter}`}
+        style={StyleSheet.absoluteFill}
+      >
+        {/* body */}
+        <View style={[styles.drumBody, { top: skinH * 0.5, borderBottomLeftRadius: width * 0.22, borderBottomRightRadius: width * 0.22, backgroundColor: colors[0], borderColor: colors[1] }]}>
+          <View style={[styles.band, { top: '18%' }]} />
+          <View style={[styles.band, { bottom: '14%' }]} />
+          {/* a friendly face */}
+          <View style={[styles.face, { top: '34%' }]}>
+            <View style={[styles.eye, { width: width * 0.09, height: width * 0.11, borderRadius: width * 0.05 }]} />
+            <View style={[styles.eye, { width: width * 0.09, height: width * 0.11, borderRadius: width * 0.05 }]} />
+          </View>
+          <View style={[styles.smile, { top: '52%', width: width * 0.22, height: width * 0.11, borderBottomLeftRadius: width * 0.11, borderBottomRightRadius: width * 0.11 }]} />
+        </View>
+        {/* skin */}
+        <View style={[styles.skin, { height: skinH, borderRadius: width / 2, borderColor: colors[1] }, lit && styles.skinLit]}>
+          <Text style={[styles.skinLetter, { fontSize: skinH * 0.62, lineHeight: skinH * 0.78, color: colors[1] }]}>{letter}</Text>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+};
+
+const Curtain: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
+  <View pointerEvents="none" style={[styles.curtain, side === 'left' ? { left: 0 } : { right: 0 }]}>
+    {[0, 1, 2].map(i => <View key={i} style={[styles.fold, { opacity: i % 2 ? 0.9 : 1 }]} />)}
+  </View>
+);
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  safe: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12, zIndex: 5 },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  status: {
+    alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 22,
+    paddingHorizontal: 18, paddingVertical: isPad ? 6 : 3, borderWidth: 3, borderColor: '#FFD54A', minWidth: isPad ? 220 : 160,
+  },
+  statusText: { fontSize: isPad ? 24 : 17, fontWeight: '900', color: '#6E2C66' },
+  beats: { flexDirection: 'row', gap: 6, marginTop: 2, minHeight: 10 },
+  beat: { width: isPad ? 14 : 10, height: isPad ? 14 : 10, borderRadius: 7, backgroundColor: '#E8D9EF' },
+  beatOn: { backgroundColor: '#FFB13D' },
+  stage: { flex: 1 },
+  curtain: { position: 'absolute', top: -80, bottom: 0, width: '9%', flexDirection: 'row' },
+  fold: { flex: 1, backgroundColor: '#C2304A', borderRightWidth: 2, borderColor: '#8E1F35' },
+  spotlight: {
+    position: 'absolute', left: '22%', right: '22%', bottom: '4%', height: '30%', borderRadius: 999,
+    backgroundColor: 'rgba(255,240,190,0.18)',
+  },
+  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '10%', backgroundColor: '#5A2B23', borderTopWidth: 4, borderColor: '#7A3E2E' },
+  drumWrap: { position: 'absolute' },
+  drumBody: { position: 'absolute', left: 0, right: 0, bottom: 0, borderWidth: 4, overflow: 'hidden', alignItems: 'center' },
+  band: { position: 'absolute', left: 0, right: 0, height: 6, backgroundColor: 'rgba(255,255,255,0.55)' },
+  face: { position: 'absolute', flexDirection: 'row', gap: 18 },
+  eye: { backgroundColor: '#2A1B3D' },
+  smile: { position: 'absolute', borderWidth: 3, borderTopWidth: 0, borderColor: '#2A1B3D' },
+  skin: {
+    position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: '#FFF7E6', borderWidth: 4,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  skinLit: { backgroundColor: '#FFE16B' },
+  skinLetter: { fontWeight: '900' },
+});
