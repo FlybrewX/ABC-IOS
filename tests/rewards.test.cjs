@@ -102,3 +102,47 @@ test('Bingo boards always include the name letters', () => {
   const long = bingo.createBingoRound(3, 'uppercase', Math.random, 'ABCDEFGHIJKL'.split(''));
   assert.equal(long.cells.length, 9);
 });
+
+test('letter practice counts A–Z answers and ignores anything else', () => {
+  let p = r.addLetterPractice(r.EMPTY_PROGRESS, ['a', 'A', 'B', '1', 'ab', '']);
+  same(p.letters, { A: 2, B: 1 });
+  p = r.addLetterPractice(p, ['B']);
+  assert.equal(p.letters.B, 2);
+  same(r.EMPTY_PROGRESS.letters, {});
+});
+
+test('letters become strong after 8 correct answers', () => {
+  assert.equal(r.letterLevel(0), 'new');
+  assert.equal(r.letterLevel(1), 'practicing');
+  assert.equal(r.letterLevel(7), 'practicing');
+  assert.equal(r.letterLevel(8), 'strong');
+  const p = r.addLetterPractice(r.EMPTY_PROGRESS, [...Array(8).fill('A'), 'B']);
+  same(r.letterSummary(p), { strong: 1, practicing: 1, fresh: 24 });
+});
+
+test('letters to practise are the least practised, alphabetical among equals', () => {
+  const p = r.addLetterPractice(r.EMPTY_PROGRESS, 'ABCDEFGHIJKLMNOPQRSTUVW'.split(''));
+  same(r.lettersToPractice(p, 3), ['X', 'Y', 'Z']);
+  same(r.lettersToPractice(r.EMPTY_PROGRESS, 2), ['A', 'B']);
+});
+
+test('recent days list the last week with play days marked', () => {
+  const { progress } = winMany([['touch', 2], ['touch', 5]]);
+  const days = r.recentDays(progress, day(7), 7);
+  same(days.map(d => d.played), [false, true, false, false, true, false, false]);
+  assert.equal(days[6].key, '2026-12-07');
+  assert.equal(days[6].weekday, 'M');
+});
+
+test('favourite games are sorted by finished rounds', () => {
+  const { progress } = winMany([['bubble', 1], ['touch', 1], ['bubble', 1], ['bingo', 1]]);
+  same(r.favouriteGames(progress), [{ id: 'bubble', wins: 2 }, { id: 'touch', wins: 1 }, { id: 'bingo', wins: 1 }]);
+});
+
+test('each locked game can be tried once', () => {
+  assert.equal(r.canTryActivity(r.EMPTY_PROGRESS, 'lanes'), true);
+  const p = r.markActivityTried(r.EMPTY_PROGRESS, 'lanes');
+  assert.equal(r.canTryActivity(p, 'lanes'), false);
+  assert.equal(r.canTryActivity(p, 'bingo'), true);
+  assert.equal(r.markActivityTried(p, 'lanes'), p);
+});

@@ -23,9 +23,9 @@ import { playBackgroundMusic } from '../audio/audio';
 import { loadSettings } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { ActivityId, AccessState, isActivityLocked } from '../config/access';
-import { LockBadge } from '../components/LockBadge';
-import { loadProgress } from '../storage/progress';
-import { EMPTY_PROGRESS, nextAdventure, petStageFor, Progress } from '../data/rewards';
+import { LockBadge, TryBadge } from '../components/LockBadge';
+import { loadProgress, spendActivityTry } from '../storage/progress';
+import { canTryActivity, EMPTY_PROGRESS, nextAdventure, petStageFor, Progress } from '../data/rewards';
 import { STICKER_IMAGES } from '../data/stickerImages';
 
 type JourneyMark = { done: boolean; next: boolean; pet: string };
@@ -185,9 +185,10 @@ const BUBBLES: BubbleConfig[] = [
 const FloatingBubble: React.FC<{
   bubble: BubbleConfig;
   locked: boolean;
+  canTry: boolean;
   mark: JourneyMark;
   onPress: () => void;
-}> = ({ bubble, locked, mark, onPress }) => {
+}> = ({ bubble, locked, canTry, mark, onPress }) => {
   const floatY = useSharedValue(0);
 
   useEffect(() => {
@@ -222,7 +223,7 @@ const FloatingBubble: React.FC<{
         style={[styles.bubble, { width: bubble.size, height: bubble.size, borderRadius: bubble.size / 2 }]}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={locked ? `${bubble.label}, locked` : bubble.label}
+        accessibilityLabel={locked ? (canTry ? `${bubble.label}, try it once` : `${bubble.label}, locked`) : bubble.label}
         activeOpacity={0.85}
       >
         <ImageBackground
@@ -236,7 +237,7 @@ const FloatingBubble: React.FC<{
       </TouchableOpacity>
       {locked && (
         <View pointerEvents="none" style={[styles.lockAnchor, { left: 14, width: bubble.size, height: bubble.size }]}>
-          <LockBadge size={Math.round(bubble.size * 0.3)} />
+          {canTry ? <TryBadge size={Math.round(bubble.size * 0.3)} /> : <LockBadge size={Math.round(bubble.size * 0.3)} />}
         </View>
       )}
       <View pointerEvents="none" style={[styles.lockAnchor, { left: 14, width: bubble.size, height: bubble.size }]}>
@@ -253,17 +254,18 @@ const FloatingBubble: React.FC<{
 const CompactBubbleCard: React.FC<{
   bubble: BubbleConfig;
   locked: boolean;
+  canTry: boolean;
   mark: JourneyMark;
   onPress: () => void;
   bubbleSize: number;
   cardWidth: number;
   cardHeight: number;
-}> = ({ bubble, locked, mark, onPress, bubbleSize, cardWidth, cardHeight }) => (
+}> = ({ bubble, locked, canTry, mark, onPress, bubbleSize, cardWidth, cardHeight }) => (
   <TouchableOpacity
     style={[styles.compactCard, { width: cardWidth, height: cardHeight }]}
     onPress={onPress}
     accessibilityRole="button"
-    accessibilityLabel={locked ? `${bubble.label}, locked` : bubble.label}
+    accessibilityLabel={locked ? (canTry ? `${bubble.label}, try it once` : `${bubble.label}, locked`) : bubble.label}
     testID={`world-map-mode-${bubble.id}`}
     activeOpacity={0.88}
   >
@@ -287,7 +289,9 @@ const CompactBubbleCard: React.FC<{
           <View style={styles.bubbleGlow} />
         </ImageBackground>
       </View>
-      {locked && <LockBadge size={Math.max(22, Math.round(bubbleSize * 0.36))} />}
+      {locked && (canTry
+        ? <TryBadge size={Math.max(22, Math.round(bubbleSize * 0.36))} />
+        : <LockBadge size={Math.max(22, Math.round(bubbleSize * 0.36))} />)}
       <JourneyBadges mark={mark} size={bubbleSize} />
     </View>
     <View style={styles.compactLabel}>
@@ -334,8 +338,13 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
     const latest = await loadAccessSettings();
     if (isActivityLocked(bubble.id, latest)) {
       setAccess({ isPaid: latest.isPaid, legacyFreeAccess: latest.legacyFreeAccess });
-      navigation.navigate('Paywall', { lockedActivity: bubble.label });
-      return;
+      // One free try of each locked game, so the child can see what it is before a
+      // grown-up is asked. The purchase itself stays behind the parental gate.
+      if (!canTryActivity(await loadProgress(), bubble.id)) {
+        navigation.navigate('Paywall', { lockedActivity: bubble.label });
+        return;
+      }
+      setProgress(await spendActivityTry(bubble.id));
     }
 
     if (bubble.target === 'BubblePop' || bubble.target === 'ColorDressUp' || bubble.target === 'AlphabetBingo') {
@@ -372,7 +381,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                 onLayout={({ nativeEvent: { layout } }) => setGridArea(previous =>
                   previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width, height: layout.height })}>
                 {BUBBLES.map(bubble => (
-                  <CompactBubbleCard key={bubble.id} bubble={bubble} locked={isActivityLocked(bubble.id, access)} mark={markFor(bubble.id)} bubbleSize={grid.bubbleSize}
+                  <CompactBubbleCard key={bubble.id} bubble={bubble} locked={isActivityLocked(bubble.id, access)} canTry={canTryActivity(progress, bubble.id)} mark={markFor(bubble.id)} bubbleSize={grid.bubbleSize}
                     cardWidth={grid.cardWidth} cardHeight={grid.cardHeight} onPress={() => handleBubblePress(bubble)} />
                 ))}
               </View>
@@ -397,6 +406,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                       key={bubble.id}
                       bubble={bubble}
                       locked={isActivityLocked(bubble.id, access)}
+                      canTry={canTryActivity(progress, bubble.id)}
                       mark={markFor(bubble.id)}
                       onPress={() => handleBubblePress(bubble)}
                     />

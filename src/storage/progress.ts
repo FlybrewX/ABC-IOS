@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ActivityId } from '../config/access';
-import { applyWin, cleanChildName, EMPTY_PROGRESS, Progress, WinResult } from '../data/rewards';
+import { addLetterPractice, applyWin, cleanChildName, EMPTY_PROGRESS, markActivityTried, Progress, WinResult } from '../data/rewards';
 
 const PROGRESS_KEY = '@abc_touch_move_progress';
 
@@ -40,8 +40,9 @@ export const setChildName = (name: string) =>
 
 export const resetProgress = () =>
   serial(async () => {
-    const { childName } = await loadProgress();
-    await saveProgress({ ...EMPTY_PROGRESS, childName });
+    // Keep the name, and keep free tries used so a reset doesn't hand out new ones.
+    const { childName, triedActivities } = await loadProgress();
+    await saveProgress({ ...EMPTY_PROGRESS, childName, triedActivities });
   });
 
 // ---- Win events ---------------------------------------------------------------------
@@ -67,3 +68,30 @@ export const celebrateWin = (activity: ActivityId) => {
     listeners.forEach(listener => listener(result));
   });
 };
+
+// ---- Letter practice and free tries ------------------------------------------------
+
+let pendingLetters: string[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Call when the child gets a letter right. Answers are saved in small batches so quick
+ * games (Bubble Pop) don't write to storage on every tap.
+ */
+export const recordLetter = (letter: string) => {
+  pendingLetters.push(letter);
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    const batch = pendingLetters;
+    pendingLetters = [];
+    void serial(async () => saveProgress(addLetterPractice(await loadProgress(), batch)));
+  }, 1500);
+};
+
+export const spendActivityTry = (activity: ActivityId) =>
+  serial(async () => {
+    const updated = markActivityTried(await loadProgress(), activity);
+    await saveProgress(updated);
+    return updated;
+  });

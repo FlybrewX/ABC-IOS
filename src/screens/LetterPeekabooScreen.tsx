@@ -27,7 +27,7 @@ import { PeekabooDoor } from '../components/PeekabooDoor';
 import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { BaseScreenProps } from '../navigation/types';
-import { celebrateWin } from '../storage/progress';
+import { celebrateWin, recordLetter } from '../storage/progress';
 import { loadSettings } from '../storage/settings';
 
 const DOOR_STICKER = require('../../assets/images/stickers/sticker-door.png');
@@ -206,6 +206,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
     }
 
     solved.current = true;
+    recordLetter(targetLetter);
     usedLetters.current.add(targetLetter);
     setScore(value => value + 1);
     setPhase('found');

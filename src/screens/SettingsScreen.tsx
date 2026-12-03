@@ -21,6 +21,7 @@ import { typography } from '../theme/typography';
 import { saveSettings, AppSettings, DifficultyLevel, DEFAULT_SETTINGS } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { useParentalGate } from '../components/ParentalGate';
+import { ParentReport } from '../components/ParentReport';
 import { loadProgress, resetProgress, setChildName } from '../storage/progress';
 import { cleanChildName, EMPTY_PROGRESS, petStageFor, Progress, STICKERS, totalWins } from '../data/rewards';
 import { playLetterSound } from '../audio/audio';
@@ -32,12 +33,16 @@ interface SettingsScreenProps extends BaseScreenProps<'Settings'> {}
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
   const parentGate = useParentalGate();
-  const [activeTab, setActiveTab] = useState<'game' | 'subs' | 'help'>(
+  const [activeTab, setActiveTab] = useState<'game' | 'progress' | 'subs' | 'help'>(
     route?.params?.initialTab || 'game'
   );
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
   const [nameDraft, setNameDraft] = useState('');
+
+  useEffect(() => {
+    if (activeTab === 'progress') loadProgress().then(setProgress);
+  }, [activeTab]);
 
   useEffect(() => {
     loadProgress().then(p => {
@@ -190,6 +195,16 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
             <Text style={[styles.tabText, activeTab === 'game' && styles.activeTabText]}>Game</Text>
           </TouchableOpacity>
           
+          <TouchableOpacity
+            style={[styles.tabItem, activeTab === 'progress' && styles.activeTabItem]}
+            onPress={() => setActiveTab('progress')}
+            accessibilityRole="tab"
+            testID="settings-tab-progress"
+          >
+            <Ionicons name="stats-chart" size={20} color={activeTab === 'progress' ? colors.primary : colors.textLight} />
+            <Text style={[styles.tabText, activeTab === 'progress' && styles.activeTabText]}>Progress</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity 
             style={[styles.tabItem, activeTab === 'subs' && styles.activeTabItem]} 
             onPress={() => setActiveTab('subs')}
@@ -208,6 +223,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
+          {activeTab === 'progress' && <ParentReport progress={progress} childName={progress.childName} />}
+
           {activeTab === 'game' && (
             <>
               <View style={styles.section}>

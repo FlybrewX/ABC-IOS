@@ -43,7 +43,7 @@ const HINT_DELAY = 4000; // 4 seconds before showing hint
 const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
-import { celebrateWin } from '../storage/progress';
+import { celebrateWin, recordLetter } from '../storage/progress';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
@@ -510,6 +510,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
 
   const completeLetter = (letterItem: LetterItem) => {
     const { letter } = letterItem;
+    recordLetter(letter);
     
     setUnplacedLetters(prev => prev.filter(item => item.id !== letterItem.id));
     

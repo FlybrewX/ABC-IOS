@@ -7,7 +7,7 @@ export type RootStackParamList = {
   ImageMode: { letter?: string };
   WorldMap: undefined;
   BubblePop: undefined;
-  Settings: { initialTab?: 'game' | 'subs' | 'help' };
+  Settings: { initialTab?: 'game' | 'progress' | 'subs' | 'help' };
   LetterTracing: { letter?: string };
   CleanLetter: { letter?: string };
   MusicTiles: { letter?: string };

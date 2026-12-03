@@ -39,7 +39,7 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { getIsCompactLandscape, isPad } from '../utils/device';
 import { BaseScreenProps } from '../navigation/types';
-import { celebrateWin } from '../storage/progress';
+import { celebrateWin, recordLetter } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 const IMAGE_LETTERS = LETTER_IMAGE_KEYS;
@@ -401,6 +401,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
     }
 
     if (item.letter === currentLetter) {
+      recordLetter(currentLetter);
       const nextMatches = Math.min(matches + 1, TOTAL_IMAGE_LETTERS);
       const newUsed = [...usedLetters, currentLetter];
 

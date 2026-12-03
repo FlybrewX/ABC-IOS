@@ -21,7 +21,7 @@ import { loadSettings, saveSettings, type AppSettings } from '../storage/setting
 import type { BaseScreenProps } from '../navigation/types';
 import { BINGO_CELEBRATIONS, chooseBingoCelebration, type BingoCelebration, type BingoCelebrationId } from '../data/bingoCelebration';
 import { BINGO_WIN_TIMING } from '../data/bingoWin';
-import { celebrateWin, loadProgress } from '../storage/progress';
+import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
 import { nameLetters } from '../data/rewards';
 
 export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = ({ navigation }) => {
@@ -202,6 +202,7 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
       });
     } else {
       setWrongIndex(null);
+      recordLetter(cell.letter);
       if (next.phase === 'won') {
         celebrateWin('bingo');
         const phrase = chooseBingoCelebration(previousCelebration.current);

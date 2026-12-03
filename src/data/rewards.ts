@@ -12,6 +12,10 @@ export type Progress = {
   playDays: string[];
   /** Child's first name for name mode: A–Z only, stored on this device only. */
   childName: string;
+  /** Correct answers per letter (A–Z) across all letter games, for the parent report. */
+  letters: Record<string, number>;
+  /** Locked games the child has already had their one free try of. */
+  triedActivities: ActivityId[];
 };
 
 export const EMPTY_PROGRESS: Progress = {
@@ -20,6 +24,8 @@ export const EMPTY_PROGRESS: Progress = {
   seenStickers: [],
   playDays: [],
   childName: '',
+  letters: {},
+  triedActivities: [],
 };
 
 export type Sticker = {
@@ -147,3 +153,56 @@ export const letterOfTheDay = (date: Date) => {
   const days = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
   return String.fromCharCode(65 + (((days * 7) % 26) + 26) % 26);
 };
+
+// ---- Parent report -----------------------------------------------------------------
+
+export const ALPHABET_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+/** Adds one correct answer for each given letter (non A–Z input is ignored). */
+export const addLetterPractice = (p: Progress, letters: string[]): Progress => {
+  const counts = { ...p.letters };
+  letters.forEach(raw => {
+    const letter = raw.toUpperCase();
+    if (letter.length === 1 && letter >= 'A' && letter <= 'Z') counts[letter] = (counts[letter] ?? 0) + 1;
+  });
+  return { ...p, letters: counts };
+};
+
+export type LetterLevel = 'new' | 'practicing' | 'strong';
+/** 'strong' after 8 correct answers: enough repetition across games to count as known. */
+export const STRONG_LETTER_COUNT = 8;
+export const letterLevel = (count: number): LetterLevel =>
+  count >= STRONG_LETTER_COUNT ? 'strong' : count > 0 ? 'practicing' : 'new';
+
+export const letterSummary = (p: Progress) => {
+  const levels = ALPHABET_LETTERS.map(l => letterLevel(p.letters[l] ?? 0));
+  return {
+    strong: levels.filter(l => l === 'strong').length,
+    practicing: levels.filter(l => l === 'practicing').length,
+    fresh: levels.filter(l => l === 'new').length,
+  };
+};
+
+/** The `count` least practised letters, alphabetical among equals. */
+export const lettersToPractice = (p: Progress, count = 3) =>
+  [...ALPHABET_LETTERS].sort((a, b) => (p.letters[a] ?? 0) - (p.letters[b] ?? 0)).slice(0, count);
+
+/** The last `count` days ending today, oldest first, with whether the child played. */
+export const recentDays = (p: Progress, today: Date, count = 7) =>
+  Array.from({ length: count }, (_, i) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (count - 1 - i));
+    return { key: dayKey(date), weekday: 'SMTWTFS'[date.getDay()], played: p.playDays.includes(dayKey(date)) };
+  });
+
+/** Games with at least one finished round, most played first (journey order among equals). */
+export const favouriteGames = (p: Progress) =>
+  JOURNEY.map(id => ({ id, wins: winsOf(p, id) }))
+    .filter(g => g.wins > 0)
+    .sort((a, b) => b.wins - a.wins);
+
+// ---- Try a locked game once --------------------------------------------------------
+
+export const canTryActivity = (p: Progress, id: ActivityId) => !p.triedActivities.includes(id);
+
+export const markActivityTried = (p: Progress, id: ActivityId): Progress =>
+  p.triedActivities.includes(id) ? p : { ...p, triedActivities: [...p.triedActivities, id] };

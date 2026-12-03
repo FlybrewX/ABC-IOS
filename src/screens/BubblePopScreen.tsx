@@ -55,7 +55,7 @@ const BUBBLE_COUNT = 4;
 const WIN_TARGET = 10;
 
 import { BaseScreenProps } from '../navigation/types';
-import { celebrateWin } from '../storage/progress';
+import { celebrateWin, recordLetter } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ navigation }) => {
@@ -260,6 +260,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
     setLastInteraction(Date.now());
 
     if (bubble.letter === targetLetter) {
+      recordLetter(bubble.letter);
       playLetterSound('correct', soundEnabled);
       setScore(s => s + 1);
       

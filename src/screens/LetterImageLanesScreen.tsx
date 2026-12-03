@@ -67,7 +67,7 @@ const getWordForLetter = (letter: string) =>
   ALPHABET_DATA.find(item => item.char === letter)?.word ?? letter;
 
 import { BaseScreenProps } from '../navigation/types';
-import { celebrateWin } from '../storage/progress';
+import { celebrateWin, recordLetter } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'>> = ({ navigation, route }) => {
@@ -383,6 +383,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
     if (selectedLetter === imageLetter) {
       clearTimeoutRef(wrongStateTimeout);
       setCelebratingLetter(imageLetter);
+      recordLetter(imageLetter);
       setWrongImageLetter(null);
       setWrongLetterCard(null);
       playLetterSound('correct', soundEnabled);

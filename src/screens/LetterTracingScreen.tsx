@@ -40,7 +40,7 @@ import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { BaseScreenProps } from '../navigation/types';
-import { celebrateWin, loadProgress } from '../storage/progress';
+import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
 import { lettersWithName } from '../data/rewards';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
@@ -486,6 +486,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 
       const nextStroke = currentStrokeIndex + 1;
       if (nextStroke >= currentGuide.length) {
+        recordLetter(currentLetter);
         setShowSuccess(true);
         successScale.value = withSpring(1, { damping: 8 });
 
