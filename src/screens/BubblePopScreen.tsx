@@ -393,7 +393,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover">
+      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }}>
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
@@ -442,7 +442,10 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               style={StyleSheet.flatten([styles.lobbyButton, isCompactLandscape && styles.lobbyButtonCompact])}
             />
             <Confetti />
-            <Text style={styles.winTitle}>Winner! 🎈</Text>
+            <View style={styles.winTitleRow}>
+              <Text style={styles.winTitle}>Winner!</Text>
+              <Image source={ICONS.balloon} style={styles.winBalloon} resizeMode="contain" accessible={false} />
+            </View>
             <View style={[styles.winGrid, isCompactLandscape && styles.winGridCompact]}>
               {ALPHABET_DATA.map(data => (
                 <Animated.View
@@ -772,6 +775,8 @@ const styles = StyleSheet.create({
     color: colors.primary,
     marginBottom: spacing.xl,
   },
+  winTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  winBalloon: { width: 52, height: 52, marginBottom: spacing.xl },
   winTitleCompact: {
     fontSize: 32,
     marginBottom: spacing.md,

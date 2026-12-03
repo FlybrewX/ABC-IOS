@@ -1,0 +1,14 @@
+# Memory Cards playroom table
+
+The base artwork was created with the built-in imagegen tool. Style references were attached using the original paywall and three reference boards made from `assets/images/ui/mode_11.png`, `assets/images/ui/mode_12.png`, `assets/images/ui/mode_13.png`, `assets/images/ui/mode_14.png`, `assets/images/ui/mode_15.png`, `assets/images/ui/mode_16.png`, `assets/images/ui/paywall-hero.png`, `assets/images/monster/monster-room.jpg`, `assets/images/garden/garden-yard.jpg`, `assets/images/background.png`, `assets/images/icons/icon-music-on.png`, `assets/images/icons/goal-star-on.png`, `assets/images/stickers/sticker-cookie.png`.
+The tabletop was aligned to the requested play area and checked in the centered 844 × 390 phone crop.
+Final file is `assets/images/memory/memory-room.jpg`, 2048 × 1536, opaque RGB JPEG at quality 88, 355,310 bytes.
+
+## Final imagegen prompts
+
+### Artwork generation and alignment
+
+Use case: stylized-concept.
+Asset type: clean opaque painted playroom backdrop, exactly a 4:3 composition for 2048 × 1536.
+Input style references: the existing paywall image shows the exact two app mascots and their clothes. The next reference board shows the six World Map badges mode_11 through mode_16, with the same boy and glossy 3D toy finish. Another board shows the existing soft painted meadow, garden and rainbow backgrounds. The final board shows the purple music icon, gold goal star and cookie sticker finish. Use only the parts appropriate to this asset. Never copy their visible lettering, numbers, badge frames or other unrelated content.
+A cosy sunny small playroom from a child's height, looking down at a VERY BIG pale light-maple wooden play TABLE TOP filling the ENTIRE image below y=24%, and x=4–96%, almost full width. The perspective is really shallow and barely visible in that tabletop. The entire y=24–100% tabletop is ONE plain open surface of extremely soft subtle low-frequency cream wood grain, light and even for up to sixteen cards to be laid out. No edges, objects, marks, scratches, high-contrast seams or shadow patches on this huge table area. No game cards in the generated artwork. Far behind at very top y=0–22% only, softly out of focus, hints of a sunny window, little bookshelf with a few toys and pastel playroom rug. Keep all scenery above table, visually quiet. A central phone cover crop can remove 19% of top and bottom and must still show nearly continuous wooden tabletop. Layered kid-friendly toy-world scene, matte wood and hazy painted daylight. No words, letters, numbers, captions, logos, watermarks, app UI, graphic mock device or placeholder in the art. Glossy, softly sculpted rounded 3D cartoon surfaces, broad warm studio bounce lighting, saturated jewel accents and peaceful friendly expressions where applicable.

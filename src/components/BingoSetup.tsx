@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BingoIcon } from './BingoIcon';
 import { PrimaryButton } from './PrimaryButton';
+import { ICONS } from '../data/iconImages';
 import { BINGO_DIFFICULTIES, BINGO_MODES, type BingoMode, type BingoSize } from '../data/alphabetBingo';
 import type { BingoSetupInstruction } from '../audio/bingoAudio';
 
@@ -134,7 +135,8 @@ export const BingoSetup: React.FC<{
                   ]}>
                   {option.size === suggestedSize && (
                     <View style={styles.suggested} testID="bingo-suggested-size">
-                      <Text style={styles.suggestedText}>⭐ Just right!</Text>
+                      <Image source={ICONS.goalStarOn} style={styles.suggestedStar} resizeMode="contain" accessible={false} />
+                      <Text style={styles.suggestedText}>Just right!</Text>
                     </View>
                   )}
                   <BoardPreview size={option.size} side={compact ? 78 : narrow ? width < 360 ? 68 : 88 : 116} />
@@ -182,7 +184,9 @@ const styles = StyleSheet.create({
   suggested: {
     position: 'absolute', top: -12, alignSelf: 'center', zIndex: 2, backgroundColor: '#FFF4C2',
     borderColor: '#FFC93D', borderWidth: 2, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 2,
+    flexDirection: 'row', alignItems: 'center', gap: 3,
   },
+  suggestedStar: { width: 15, height: 15 },
   suggestedText: { fontSize: 13, fontWeight: '900', color: '#A0610A' },
   boardChoice: { flex: 1, padding: 18, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
   boardChoiceNarrow: { flex: 0, flexDirection: 'row', minHeight: 122, padding: 12, justifyContent: 'space-between' },

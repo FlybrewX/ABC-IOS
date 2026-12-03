@@ -27,7 +27,6 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { isPad } from '../utils/device';
-import { ALPHABET_DATA } from '../data/letters';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { playBackgroundMusic, getHomeBgPlayer, playLetterSound } from '../audio/audio';
 import { loadSettings, saveSettings, AppSettings } from '../storage/settings';
@@ -37,10 +36,11 @@ import { loadProgress } from '../storage/progress';
 import { DAILY_GOAL, EMPTY_PROGRESS, letterOfTheDay, petStageFor, playStreak, Progress, todayWinCount } from '../data/rewards';
 import { STICKER_IMAGES } from '../data/stickerImages';
 import { ICONS, PET_IMAGES } from '../data/iconImages';
+import { LETTER_IMAGES } from '../data/letterImages';
 import { hasFullAccess, PAID_UNLOCK_ENABLED, TOTAL_ACTIVITIES } from '../config/access';
 import { NavigationProp } from '../navigation/types';
 
-const DECO_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
+const DECO_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'];
 
 interface HomeScreenProps {
   navigation: NavigationProp;
@@ -148,7 +148,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   } as { [key: string]: number }), []);
 
   const phrases = useMemo(() => [
-    { time: 0, text: "🎶 Ready to sing? 🎶" },
+    { time: 0, text: "Ready to sing?" },
     { time: 9000, text: "A is for Apple" },
     { time: 11250, text: "B is for Ball" },
     { time: 13500, text: "C is for Cat" },
@@ -176,7 +176,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     { time: 63000, text: "Y is for Yo-Yo" },
     { time: 65500, text: "Z is for Zebra" },
     { time: 70000, text: "Now you know your ABC" },
-    { time: 75000, text: "Sing again with me! 🎈" }
+    { time: 75000, text: "Sing again with me!" }
   ], []);
 
   useEffect(() => {
@@ -334,20 +334,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           {showTrial && settings && (
             <TouchableOpacity style={[styles.trialBadge, compactLandscape && styles.trialBadgeLandscape]}
               onPress={handleUpgradePress} activeOpacity={0.7} accessibilityRole="button">
-              <Text style={styles.trialInfo} numberOfLines={1} adjustsFontSizeToFit>
-                Grown-ups: unlock all {TOTAL_ACTIVITIES} games 🔓
-              </Text>
+              <View style={styles.trialRow}>
+                <Text style={styles.trialInfo} numberOfLines={1} adjustsFontSizeToFit>
+                  Grown-ups: unlock all {TOTAL_ACTIVITIES} games
+                </Text>
+                <Image source={ICONS.unlock} style={styles.trialIcon} resizeMode="contain" accessible={false} />
+              </View>
             </TouchableOpacity>
           )}
         </View>
         {bgMusicEnabled && (
           <View style={[styles.singAlongWrapper, compactLandscape && styles.singAlongLandscape]} testID="home-sing-along">
-            <Text style={[styles.transcriptText, compactLandscape && styles.transcriptLandscape]}
-              numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{currentPhrase}</Text>
+            <View style={styles.transcriptRow}>
+              <Image source={ICONS.note1} style={[styles.transcriptNote, compactLandscape && styles.transcriptNoteLandscape]} resizeMode="contain" accessible={false} />
+              <Text style={[styles.transcriptText, styles.transcriptShrink, compactLandscape && styles.transcriptLandscape]}
+                numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{currentPhrase}</Text>
+              <Image source={ICONS.note2} style={[styles.transcriptNote, compactLandscape && styles.transcriptNoteLandscape]} resizeMode="contain" accessible={false} />
+            </View>
             <View style={[styles.singAlongContainer, compactLandscape && { width: songSize, height: songSize, borderRadius: songSize / 2 }]}>
-              <Text style={[styles.singAlongEmoji, compactLandscape && styles.singAlongEmojiLandscape]}>
-                {ALPHABET_DATA.find(d => d.char === highlightedLetter)?.emoji || '🎵'}
-              </Text>
+              <Image
+                source={(highlightedLetter && LETTER_IMAGES[highlightedLetter]) || ICONS.sing}
+                style={[styles.singAlongImage, compactLandscape && styles.singAlongImageLandscape]}
+                resizeMode="contain"
+                accessible={false}
+              />
               <Text style={[styles.singAlongText, compactLandscape && styles.singAlongTextLandscape]}>{highlightedLetter || ''}</Text>
             </View>
           </View>
@@ -361,6 +371,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       source={require('../../assets/images/background.png')}
       style={styles.container}
       resizeMode="cover"
+      imageStyle={{ width: '100%', height: '100%' }}
     >
       <View style={styles.overlay} />
       {decorations}
@@ -493,7 +504,8 @@ const styles = StyleSheet.create({
   trialBadgeLandscape: { marginTop: 0, paddingVertical: 3 },
   singAlongLandscape: { marginTop: 0 },
   transcriptLandscape: { fontSize: 14, lineHeight: 18, marginBottom: 4 },
-  singAlongEmojiLandscape: { fontSize: 22, lineHeight: 25, marginBottom: 0 },
+  singAlongImageLandscape: { width: 24, height: 24, marginBottom: 0 },
+  transcriptNoteLandscape: { width: 16, height: 16 },
   singAlongTextLandscape: { fontSize: 24, lineHeight: 27 },
   settingsIconBtnLandscape: { width: 44, height: 44, marginLeft: 0 },
   letterOfDay: {
@@ -653,10 +665,16 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 5,
   },
-  singAlongEmoji: {
-    fontSize: isPad ? 40 : 20, // Reduced from 24
-    marginBottom: isPad ? -5 : -2,
+  singAlongImage: {
+    width: isPad ? 44 : 22,
+    height: isPad ? 44 : 22,
+    marginBottom: isPad ? 0 : -1,
   },
+  transcriptRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%' },
+  transcriptShrink: { flexShrink: 1 },
+  transcriptNote: { width: isPad ? 26 : 16, height: isPad ? 26 : 16, marginBottom: isPad ? spacing.sm : 2 },
+  trialRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  trialIcon: { width: isPad ? 16 : 14, height: isPad ? 16 : 14 },
   singAlongText: {
     fontSize: isPad ? 45 : 24, // Reduced from 28
     fontWeight: '900',

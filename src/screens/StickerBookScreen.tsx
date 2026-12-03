@@ -37,6 +37,9 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
   );
   const { page, slot, gap, labelHeight } = layout;
   const small = page.height < 300;
+  // On an iPad the pages are large: grow the left page's text and pet with them.
+  const grow = page.height > 420 ? Math.min(1.9, page.height / 360) : 1;
+  const big = (size: number) => ({ fontSize: Math.round(size * grow) });
   const earnedCount = STICKERS.filter(s => s.earned(progress)).length;
   const stage = petStageFor(progress);
   const nextStage = PET_STAGES[stage.level + 1];
@@ -51,15 +54,15 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
 
         {/* Left page: title and pet */}
         <View style={[styles.page, styles.leftPage, { left: page.leftX, top: page.top, width: page.width, height: page.height }]}>
-          <Text style={[styles.title, small && styles.titleSmall]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.title, small && styles.titleSmall, grow > 1 && big(24)]} numberOfLines={1} adjustsFontSizeToFit>
             My Sticker Book
           </Text>
-          <Text style={[styles.count, small && styles.countSmall]}>{earnedCount} / {STICKERS.length} stickers</Text>
-          <Pet image={PET_IMAGES[stage.level]} size={Math.min(page.height * 0.3, 90)} />
-          <Text style={[styles.petName, small && styles.petNameSmall]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[styles.count, small && styles.countSmall, grow > 1 && big(14)]}>{earnedCount} / {STICKERS.length} stickers</Text>
+          <Pet image={PET_IMAGES[stage.level]} size={Math.min(page.height * 0.3, 90 * grow)} />
+          <Text style={[styles.petName, small && styles.petNameSmall, grow > 1 && big(18)]} numberOfLines={1} adjustsFontSizeToFit>
             {progress.childName ? `${titleCase(progress.childName)}'s ${stage.name}` : stage.name}
           </Text>
-          <Text style={[styles.petLine, small && styles.petLineSmall]} numberOfLines={2}>
+          <Text style={[styles.petLine, small && styles.petLineSmall, grow > 1 && big(13)]} numberOfLines={2}>
             {selected && !selected.earned(progress)
               ? `To get this sticker: ${selected.hint}`
               : selected && labelHeight === 0 ? `${selected.emoji} ${selected.label}` : stage.line}
@@ -102,7 +105,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
                   <Image source={STICKER_SLOT_IMAGE} style={{ width: slot, height: slot, opacity: locked ? 0.4 : 0.85 }} resizeMode="contain" />
                 )}
                 {labelHeight > 0 && (
-                  <Text style={[styles.slotLabel, { height: labelHeight, fontSize: small ? 9 : 11 }]} numberOfLines={1}>
+                  <Text style={[styles.slotLabel, { height: labelHeight, fontSize: small ? 9 : grow > 1 ? 13 : 11 }]} numberOfLines={1}>
                     {earned ? sticker.label : ''}
                   </Text>
                 )}

@@ -461,7 +461,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
   };
 
   return (
-    <ImageBackground source={BACKGROUND} style={styles.background} resizeMode="cover">
+    <ImageBackground source={BACKGROUND} style={styles.background} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }}>
       <View style={styles.overlay} />
       <SafeAreaView style={styles.safeArea}>
         <View style={[styles.container, useCompactLayout && styles.containerCompact]}>

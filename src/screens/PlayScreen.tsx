@@ -14,7 +14,7 @@ import {
   Linking,
   useWindowDimensions,
 } from 'react-native';
-import { ICONS } from '../data/iconImages';
+import { DECO_ICONS, ICONS } from '../data/iconImages';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -41,7 +41,7 @@ import Animated, {
 type MeasurableView = View;
 
 const HINT_DELAY = 4000; // 4 seconds before showing hint
-const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
+const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐱'];
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
@@ -100,6 +100,11 @@ const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: Flo
     opacity: 0.2,
   }));
 
+  // Emoji decorations are drawn with the app's own art; letters stay as text.
+  const art = DECO_ICONS[text] ?? (text === '🍎' ? LETTER_IMAGES.A : text === '🐱' ? LETTER_IMAGES.C : undefined);
+  if (art) {
+    return <Animated.Image source={art} style={[styles.decoImage, animatedStyle]} resizeMode="contain" accessible={false} />;
+  }
   return (
     <Animated.Text style={[styles.decoText, animatedStyle]}>
       {text}
@@ -161,7 +166,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const [songFinished, setSongFinished] = useState(false);
   const [playAgainVisible, setPlayAgainVisible] = useState(false);
   const [isWinSongActive, setIsWinSongActive] = useState(false);
-  const [winPhrase, setWinPhrase] = useState("🎵 Listen to the Alphabet Song! 🎵");
+  const [winPhrase, setWinPhrase] = useState("Listen to the Alphabet Song!");
   const [highlightedWinLetter, setHighlightedWinLetter] = useState<string | null>(null);
   const [highlightAllWinLetters, setHighlightAllWinLetters] = useState(false);
   const [isWinning, setIsWinning] = useState(false);
@@ -361,7 +366,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     setSongFinished(false);
     setPlayAgainVisible(false);
     setIsWinSongActive(false);
-    setWinPhrase("🎵 Listen to the Alphabet Song! 🎵");
+    setWinPhrase("Listen to the Alphabet Song!");
     setHighlightedWinLetter(null);
     setHighlightAllWinLetters(false);
     winScale.value = 0;
@@ -661,18 +666,18 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     );
 
     const winPhrases = [
-      { time: 0, text: "🎶 A, B, C, D, E, F, G 🎵" },
-      { time: 5000, text: "🎶 H, I, J, K, L, M, N, O, P 🎵" },
-      { time: 9200, text: "🎶 Q, R, S, T, U, V 🎵" },
-      { time: 14200, text: "🎶 W, X, Y, and Z 🎵" },
-      { time: 18000, text: "🎶 Now I know my ABC's 🎵" },
-      { time: 23000, text: "🎶 Next time won't you sing with me! 🎶" },
+      { time: 0, text: "A, B, C, D, E, F, G" },
+      { time: 5000, text: "H, I, J, K, L, M, N, O, P" },
+      { time: 9200, text: "Q, R, S, T, U, V" },
+      { time: 14200, text: "W, X, Y, and Z" },
+      { time: 18000, text: "Now I know my ABC's" },
+      { time: 23000, text: "Next time won't you sing with me!" },
     ];
 
     playSparkleSound(settings.soundEnabled);
     
     // Initial win card text
-    setWinPhrase("🎵 Let's sing together! 🎵");
+    setWinPhrase("Let's sing together!");
 
     // Wait 2s for "Z" sound to finish, then start the song and highlights simultaneously
     winTimer.current = setTimeout(() => {
@@ -683,7 +688,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
         setIsWinSongActive(false);
         setPlayAgainVisible(true);
         startPlayAgainPulse();
-        setWinPhrase("You matched the whole alphabet! 🎉");
+        setWinPhrase("You matched the whole alphabet!");
         setHighlightedWinLetter(null);
         setHighlightAllWinLetters(true); // Keep all highlighted at the end
         
@@ -790,7 +795,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     setPlayAgainVisible(false);
     setIsWinSongActive(false);
     playAgainPulseStarted.current = false;
-    setWinPhrase("🎵 Listen to the Alphabet Song! 🎵");
+    setWinPhrase("Listen to the Alphabet Song!");
     setHighlightedWinLetter(null);
     setHighlightAllWinLetters(false);
     winJump.value = 0;
@@ -839,6 +844,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
         source={require('../../assets/images/background.png')}
         style={styles.backgroundImage}
         resizeMode="cover"
+        imageStyle={{ width: '100%', height: '100%' }}
       >
         <View style={styles.overlay} />
         {decorations}
@@ -854,21 +860,25 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
               <Text style={styles.headerTitle}>ABC Learning</Text>
               <View style={styles.starsContainer}>
                 {[1, 2, 3, 4, 5].map(star => (
-                  <Text key={star} style={[
-                    styles.star,
-                    placedLetters.length >= star * 5 && styles.starFilled
-                  ]}>
-                    ★
-                  </Text>
+                  <Image
+                    key={star}
+                    source={placedLetters.length >= star * 5 ? ICONS.goalStarOn : ICONS.goalStarOff}
+                    style={styles.star}
+                    resizeMode="contain"
+                    accessible={false}
+                  />
                 ))}
               </View>
             </View>
             <View style={styles.headerRight}>
               {(!isWinning || songFinished) && (
-                <TouchableOpacity onPress={toggleMusic} style={styles.musicToggle}>
-                  <Text style={styles.caseToggleText}>
-                    {settings.bgMusicEnabled ? '🔊' : '🔇'}
-                  </Text>
+                <TouchableOpacity
+                  onPress={toggleMusic}
+                  style={styles.musicToggle}
+                  accessibilityRole="button"
+                  accessibilityLabel={settings.bgMusicEnabled ? 'Music on. Turn music off' : 'Music off. Turn music on'}
+                >
+                  <Image source={settings.bgMusicEnabled ? ICONS.musicOn : ICONS.musicOff} style={styles.musicIcon} resizeMode="contain" accessible={false} />
                 </TouchableOpacity>
               )}
             </View>
@@ -999,7 +1009,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
                 {playAgainVisible && (
                   <Animated.View style={[styles.winButtonContainer, buttonAnimatedStyle]}>
                     <PrimaryButton 
-                      label="AMAZING JOB! 🎈" 
+                      label="AMAZING JOB!" 
                       onPress={() => {
                         winScale.value = withTiming(0);
                         handlePlayAgain();
@@ -1012,10 +1022,18 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
                 )}
                 <Text style={styles.playAgainLabel}>PLAY AGAIN</Text>
                 <Image source={ICONS.winTrophy} style={styles.trophy} resizeMode="contain" accessible={false} />
-                <Text style={styles.winText}>🌟 AMAZING JOB! 🌟</Text>
-                <Text style={styles.winSubText}>
-                  {winPhrase}
-                </Text>
+                <View style={styles.iconRow}>
+                  <Image source={ICONS.goalStarOn} style={styles.winStar} resizeMode="contain" accessible={false} />
+                  <Text style={styles.winText}>AMAZING JOB!</Text>
+                  <Image source={ICONS.goalStarOn} style={styles.winStar} resizeMode="contain" accessible={false} />
+                </View>
+                <View style={styles.iconRow}>
+                  <Image source={ICONS.note1} style={styles.winNote} resizeMode="contain" accessible={false} />
+                  <Text style={[styles.winSubText, styles.shrink]}>
+                    {winPhrase}
+                  </Text>
+                  <Image source={ICONS.note2} style={styles.winNote} resizeMode="contain" accessible={false} />
+                </View>
               </LinearGradient>
             </Animated.View>
           )}
@@ -1066,7 +1084,11 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
       })}
 
       <Animated.View style={[styles.confetti, confettiStyle]} pointerEvents="none">
-        <Text style={styles.confettiText}>🎊 SUPER! 🎊</Text>
+        <View style={styles.iconRow}>
+          <Image source={ICONS.party} style={styles.confettiIcon} resizeMode="contain" accessible={false} />
+          <Text style={styles.confettiText}>SUPER!</Text>
+          <Image source={ICONS.party} style={[styles.confettiIcon, styles.flipX]} resizeMode="contain" accessible={false} />
+        </View>
       </Animated.View>
 
       {fingerGuideItem && (
@@ -1133,13 +1155,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: isPad ? 2 : 1,
   },
-  star: {
-    fontSize: isPad ? 16 : 12,
-    color: '#DDD',
-  },
-  starFilled: {
-    color: '#FFD700',
-  },
+  star: { width: isPad ? 20 : 15, height: isPad ? 20 : 15 },
+  musicIcon: { width: 26, height: 26 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isPad ? 10 : 6, maxWidth: '100%' },
+  shrink: { flexShrink: 1 },
+  winStar: { width: isPad ? 40 : 22, height: isPad ? 40 : 22 },
+  winNote: { width: isPad ? 22 : 14, height: isPad ? 22 : 14, marginBottom: isPad ? spacing.xl : spacing.md },
+  confettiIcon: { width: 52, height: 52 },
+  flipX: { transform: [{ scaleX: -1 }] },
+  decoImage: { width: 40, height: 40 },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1174,10 +1198,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
-  },
-  caseToggleText: {
-    ...typography.h3,
-    color: colors.primary,
   },
   gameContainer: {
     flex: 1,

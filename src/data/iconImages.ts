@@ -39,4 +39,18 @@ export const ICONS = {
   dailyGoal: require('../../assets/images/icons/reward-daily-goal.png') as ImageSourcePropType,
   winStars: require('../../assets/images/icons/win-stars.png') as ImageSourcePropType,
   winTrophy: require('../../assets/images/icons/win-trophy.png') as ImageSourcePropType,
+  unlock: require('../../assets/images/icons/icon-unlock.png') as ImageSourcePropType,
+  sing: require('../../assets/images/icons/icon-sing.png') as ImageSourcePropType,
+  note1: require('../../assets/images/icons/note-1.png') as ImageSourcePropType,
+  note2: require('../../assets/images/icons/note-2.png') as ImageSourcePropType,
+  party: require('../../assets/images/icons/icon-party.png') as ImageSourcePropType,
+  sparkle: require('../../assets/images/icons/icon-sparkle.png') as ImageSourcePropType,
+  balloon: require('../../assets/images/icons/icon-balloon.png') as ImageSourcePropType,
+};
+
+/** An emoji used as floating decoration, mapped to its drawn art (null when there is none). */
+export const DECO_ICONS: Record<string, ImageSourcePropType | undefined> = {
+  '⭐': ICONS.goalStarOn,
+  '🎈': ICONS.balloon,
+  '✨': ICONS.sparkle,
 };

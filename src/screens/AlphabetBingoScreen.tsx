@@ -357,7 +357,7 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
   const boardHeight = cellHeight * boardSize + gap * (boardSize - 1) + 18;
 
   return (
-    <ImageBackground source={require('../../assets/images/background.png')} style={styles.background} resizeMode="cover">
+    <ImageBackground source={require('../../assets/images/background.png')} style={styles.background} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }}>
       <View style={styles.tint} />
       <SafeAreaView style={styles.safe}>
         <View style={styles.content} collapsable={false} pointerEvents={overlayVisible ? 'none' : 'auto'}

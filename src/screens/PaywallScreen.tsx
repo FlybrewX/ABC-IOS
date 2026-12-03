@@ -37,7 +37,7 @@ import { loadSettings, saveSettings } from '../storage/settings';
 import { hasFullAccess, PAID_ACTIVITY_NAMES, TOTAL_ACTIVITIES } from '../config/access';
 import { useParentalGate } from '../components/ParentalGate';
 
-const PAYWALL_HERO = require('../../assets/images/ui/paywall-hero.png');
+const PAYWALL_HERO = require('../../assets/images/ui/paywall-hero-14.png');
 const UNLOCKED_CELEBRATION = require('../../assets/images/ui/unlocked-celebration.png');
 import {
   getConfiguredUnlockProductIds,
@@ -424,6 +424,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
       source={require('../../assets/images/background.png')}
       style={styles.container}
       resizeMode="cover"
+      imageStyle={{ width: '100%', height: '100%' }}
     >
       <View style={styles.overlay} />
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>

@@ -535,7 +535,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover">
+      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }}>
         <View style={styles.overlay} />
 
         <SafeAreaView style={styles.safeArea}>

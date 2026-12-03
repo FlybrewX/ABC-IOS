@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { ICONS } from '../data/iconImages';
+import { STICKER_IMAGES } from '../data/stickerImages';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -621,7 +622,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover">
+      <ImageBackground source={require('../../assets/images/background.png')} style={styles.backgroundImage} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }}>
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
@@ -650,9 +651,14 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 
           <View style={[styles.mainContent, isCompactLandscape && styles.mainContentCompact]}>
             <View style={[styles.instructionContainer, isCompactLandscape && styles.instructionContainerCompact]}>
-              <Text style={[styles.instruction, isCompactLandscape && styles.instructionCompact]}>
-                {retryHint ? 'Try again! Start at the dot ✨' : 'Follow the yellow line'}
-              </Text>
+              <View style={styles.iconRow}>
+                <Text style={[styles.instruction, isCompactLandscape && styles.instructionCompact]}>
+                  {retryHint ? 'Try again! Start at the dot' : 'Follow the yellow line'}
+                </Text>
+                {retryHint && (
+                  <Image source={ICONS.sparkle} style={isCompactLandscape ? styles.hintSparkleCompact : styles.hintSparkle} resizeMode="contain" accessible={false} />
+                )}
+              </View>
               {currentGuide.length > 1 ? (
                 <View style={styles.strokePips} accessibilityLabel={`Line ${currentStrokeIndex + 1} of ${currentGuide.length}`}>
                   {currentGuide.map((_, idx) => (
@@ -795,7 +801,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 
                 {showSuccess && (
                   <Animated.View style={[styles.successOverlay, successStyle]}>
-                    <Text style={styles.successEmoji}>⭐</Text>
+                    <Image source={ICONS.goalStarOn} style={styles.successStar} resizeMode="contain" accessible={false} />
                   </Animated.View>
                 )}
               </View>
@@ -806,16 +812,13 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
               <View style={[styles.sideCard, { width: sideCardWidth }]} accessibilityLabel={`${score} of ${winTarget} letters traced`}>
                 <View style={[styles.starGrid, { width: starCell * 5 + 4 * 4 }]}>
                   {Array.from({ length: winTarget }, (_, idx) => (
-                    <Text
+                    <Image
                       key={`star-${idx}`}
-                      style={[
-                        styles.progressStar,
-                        { width: starCell, fontSize: Math.round(starCell * 0.8), lineHeight: Math.round(starCell * 1.1) },
-                        idx >= score && styles.progressStarEmpty,
-                      ]}
-                    >
-                      ⭐
-                    </Text>
+                      source={idx < score ? ICONS.goalStarOn : ICONS.goalStarOff}
+                      style={{ width: starCell, height: Math.round(starCell * 1.1) }}
+                      resizeMode="contain"
+                      accessible={false}
+                    />
                   ))}
                 </View>
               </View>
@@ -835,7 +838,10 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
               style={styles.lobbyButton}
             />
             <Confetti />
-            <Text style={styles.winTitle}>Amazing Tracing! ✏️</Text>
+            <View style={styles.iconRow}>
+              <Text style={styles.winTitle}>Amazing Tracing!</Text>
+              <Image source={STICKER_IMAGES.pencil} style={styles.winPencil} resizeMode="contain" accessible={false} />
+            </View>
             <View style={styles.winGrid}>
               {ALPHABET_DATA.map(data => (
                 <Animated.View
@@ -1041,12 +1047,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  progressStar: {
-    textAlign: 'center',
-  },
-  progressStarEmpty: {
-    opacity: 0.2,
-  },
   strokePips: {
     flexDirection: 'row',
     gap: 8,
@@ -1067,9 +1067,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(46, 204, 113, 0.15)',
   },
-  successEmoji: {
-    fontSize: isPad ? 80 : 60,
-  },
+  successStar: { width: isPad ? 96 : 72, height: isPad ? 96 : 72 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  hintSparkle: { width: 22, height: 22, marginTop: spacing.xs },
+  hintSparkleCompact: { width: 16, height: 16 },
+  winPencil: { width: isPad ? 48 : 38, height: isPad ? 48 : 38, marginBottom: spacing.lg },
   winOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255, 255, 255, 0.97)',

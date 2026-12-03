@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   interpolate,
   useAnimatedStyle,
@@ -28,6 +26,11 @@ import {
   memoryPairsForLevel,
   memoryPartnerForLevel,
 } from '../data/funModes';
+
+const PLAYROOM = require('../../assets/images/memory/memory-room.jpg');
+const CARD_BACK = require('../../assets/images/memory/card-back.png');
+const CARD_FRONT = require('../../assets/images/memory/card-front.png');
+const CARD_MATCHED = require('../../assets/images/memory/card-front-matched.png');
 import { playLetterSound, playSparkleSound, playWordSound } from '../audio/audio';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { useGameSession } from '../utils/useGameSession';
@@ -147,9 +150,8 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
   const help = () => { playIntro(); guide.replay(); };
 
   return (
-    <LinearGradient colors={['#EAF3FF', '#F6EEFF']} style={styles.container}>
-      <View style={[styles.blob, { top: -70, left: -50, backgroundColor: '#FFE3A3' }]} />
-      <View style={[styles.blob, { bottom: -80, right: -60, backgroundColor: '#D7F2FF' }]} />
+    <View style={styles.container}>
+      <Image source={PLAYROOM} resizeMode="cover" style={styles.fill} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
           <View style={styles.headerSide}>
@@ -185,7 +187,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
       </SafeAreaView>
       <TodayLetterBadge letter={open.length ? deck.find(c => c.id === open[open.length - 1])?.letter : null} />
       <WinCelebration title={banner} subtitle="Super memory!" color={'#6A57DB'} />
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -229,15 +231,13 @@ const FlipCard: React.FC<{
       testID={`memory-card-${card.id}`}
       style={{ width, height }}
     >
-      <Animated.View style={[styles.face, styles.back, { borderRadius: radius }, back]}>
-        <View style={[styles.backInner, { borderRadius: radius - 6 }]}>
-          <Ionicons name="star" size={width * 0.36} color="rgba(255,255,255,0.9)" />
-        </View>
+      <Animated.View style={[styles.face, back]}>
+        <Image source={CARD_BACK} style={styles.fill} resizeMode="contain" fadeDuration={0} />
       </Animated.View>
-      <Animated.View style={[
-        styles.face, styles.front, { borderRadius: radius },
-        matched && styles.matched, wrong && styles.wrong, front,
-      ]}>
+      <Animated.View style={[styles.face, front]}>
+        <Image source={matched ? CARD_MATCHED : CARD_FRONT} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+        {/* a gentle red wash when two cards don't match */}
+        {wrong && <View pointerEvents="none" style={[styles.wrongWash, { borderRadius: radius }]} />}
         {card.kind !== 'picture' ? (
           <Text style={[styles.cardLetter, { fontSize: height * 0.48, color }]}>{card.kind === 'small' ? card.letter.toLowerCase() : card.letter}</Text>
         ) : (
@@ -249,28 +249,21 @@ const FlipCard: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#F3D9AE' },
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   safe: { flex: 1 },
-  blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.6 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12 },
   headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  title: { fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#2F4A6B' },
+  title: {
+    fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#2F4A6B',
+    textShadowColor: 'rgba(255,255,255,0.9)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8,
+  },
   levelChip: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2, borderColor: '#D6E4F5' },
   levelText: { fontSize: isPad ? 16 : 12, fontWeight: '900', color: '#4E7BB5' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  face: {
-    ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backfaceVisibility: 'hidden',
-    shadowColor: '#2F4A6B', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 6, elevation: 5,
-  },
-  back: { backgroundColor: '#8E7CFF', borderWidth: 3, borderBottomWidth: 7, borderColor: '#6A57DB', padding: 6 },
-  backInner: {
-    flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.6)',
-  },
-  front: { backgroundColor: '#FFFFFF', borderWidth: 3, borderBottomWidth: 7, borderColor: '#DDE8F0' },
-  matched: { borderColor: '#4CB782', backgroundColor: '#F1FBF5' },
-  wrong: { borderColor: '#F08A7E', backgroundColor: '#FFF3F1' },
+  face: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backfaceVisibility: 'hidden' },
+  wrongWash: { position: 'absolute', left: '4%', right: '4%', top: '3%', bottom: '4%', backgroundColor: 'rgba(240,120,110,0.22)', borderWidth: 3, borderColor: '#F08A7E' },
   cardLetter: { fontWeight: '900' },
 });

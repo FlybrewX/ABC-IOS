@@ -516,7 +516,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
 
   return (
     <View style={styles.container}>
-      <ImageBackground source={BACKGROUND} style={styles.backgroundImage} resizeMode="cover">
+      <ImageBackground source={BACKGROUND} style={styles.backgroundImage} resizeMode="cover" imageStyle={{ width: '100%', height: '100%' }}>
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
