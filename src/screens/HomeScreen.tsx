@@ -30,8 +30,10 @@ import { isPad } from '../utils/device';
 import { ALPHABET_DATA } from '../data/letters';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { playBackgroundMusic, getHomeBgPlayer } from '../audio/audio';
-import { loadSettings, saveSettings, AppSettings, FREE_GAMES_LIMIT } from '../storage/settings';
-import { FREE_PLAY_ENABLED } from '../config/access';
+import { loadSettings, saveSettings, AppSettings } from '../storage/settings';
+import { loadAccessSettings } from '../storage/accessState';
+import { useParentalGate } from '../components/ParentalGate';
+import { hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
 import { NavigationProp } from '../navigation/types';
 
 const DECO_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
@@ -90,6 +92,7 @@ const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: Flo
 };
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
+  const parentGate = useParentalGate();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const safeHeight = height - insets.top - insets.bottom;
@@ -102,7 +105,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const titleScale = useSharedValue(0.95);
   const beatScale = useSharedValue(1);
   const cardRotate = useSharedValue(0);
-  const showTrial = !FREE_PLAY_ENABLED && settings !== null && !settings.isPaid;
+  const showTrial = PAID_UNLOCK_ENABLED && settings !== null && !hasFullAccess(settings);
   const bodyHeight = safeHeight - 68;
   const heroSize = Math.max(80, Math.min(180, bodyHeight - 110));
   const songSize = Math.max(44, Math.min(80, bodyHeight - (showTrial ? 180 : 150)));
@@ -112,7 +115,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   useEffect(() => {
     if (isFocused) {
-      loadSettings().then(s => {
+      loadAccessSettings().then(s => {
         setSettings(s);
         setBgMusicEnabled(s.bgMusicEnabled);
       });
@@ -253,54 +256,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   };
 
   const handleSettingsPress = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-
-    // Parental Gate for Kids Category compliance (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open settings: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Submit",
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              navigation.navigate('Settings', { initialTab: 'game' });
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          }
-        }
-      ]
-    );
+    parentGate.ask('Please solve to open settings:', () => {
+      navigation.navigate('Settings', { initialTab: 'game' });
+    });
   };
 
   const handleUpgradePress = () => {
-    if (FREE_PLAY_ENABLED) return;
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-
-    // Parental Gate for Kids Category compliance (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to view upgrade options: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Submit",
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              navigation.navigate('Paywall');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          }
-        }
-      ]
-    );
+    if (!PAID_UNLOCK_ENABLED) return;
+    parentGate.ask('Please solve to see the unlock options:', () => {
+      navigation.navigate('Paywall');
+    });
   };
 
   const animatedTitleStyle = useAnimatedStyle(() => ({
@@ -350,8 +315,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <TouchableOpacity style={[styles.trialBadge, compactLandscape && styles.trialBadgeLandscape]}
               onPress={handleUpgradePress} activeOpacity={0.7} accessibilityRole="button">
               <Text style={styles.trialInfo} numberOfLines={1} adjustsFontSizeToFit>
-                {settings.gamesPlayed === 0 ? `${FREE_GAMES_LIMIT} FREE GAMES INCLUDED 🎁`
-                  : `${Math.max(0, FREE_GAMES_LIMIT - settings.gamesPlayed)} free games remaining 🎁`}
+                Grown-ups: unlock all 8 games 🔓
               </Text>
             </TouchableOpacity>
           )}
@@ -405,6 +369,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
       </SafeAreaView>
+      {parentGate.element}
     </ImageBackground>
   );
 };

@@ -15,7 +15,7 @@ export type RootStackParamList = {
   LetterImageLanes: { letter?: string };
   ColorDressUp: undefined;
   AlphabetBingo: undefined;
-  Paywall: { initialAction?: string; parentApprovedRestore?: boolean } | undefined;
+  Paywall: { initialAction?: string; parentApprovedRestore?: boolean; lockedActivity?: string } | undefined;
 };
 
 export type NavigationProp = NativeStackNavigationProp<RootStackParamList>;

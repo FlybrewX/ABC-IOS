@@ -16,33 +16,41 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { loadSettings, saveSettings, AppSettings, DifficultyLevel } from '../storage/settings';
+import { saveSettings, AppSettings, DifficultyLevel, DEFAULT_SETTINGS } from '../storage/settings';
+import { loadAccessSettings } from '../storage/accessState';
+import { useParentalGate } from '../components/ParentalGate';
 import { playLetterSound } from '../audio/audio';
-import { FREE_PLAY_ENABLED } from '../config/access';
+import { FREE_ACTIVITY_IDS, hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 
 interface SettingsScreenProps extends BaseScreenProps<'Settings'> {}
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
+  const parentGate = useParentalGate();
   const [activeTab, setActiveTab] = useState<'game' | 'subs' | 'help'>(
     route?.params?.initialTab || 'game'
   );
-  const [settings, setSettings] = useState<AppSettings>({
-    soundEnabled: true,
-    bgMusicEnabled: true,
-    letterSize: 150,
-    gamesPlayed: 0,
-    isPaid: false,
-    difficulty: 'easy',
-  });
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const appVersion = Constants.expoConfig?.version ?? Constants.nativeAppVersion ?? '1.0.0';
   const buildNumber = Constants.nativeBuildVersion ?? Constants.expoConfig?.ios?.buildNumber ?? '';
   const versionLabel = buildNumber ? `${appVersion} (Build ${buildNumber})` : appVersion;
+  const fullAccess = hasFullAccess(settings);
+  const accessStatus = !PAID_UNLOCK_ENABLED
+    ? 'Free'
+    : settings.isPaid
+      ? 'All Games Unlocked'
+      : settings.legacyFreeAccess
+        ? 'Unlocked (Early Family)'
+        : 'Free Games';
 
   useEffect(() => {
-    loadSettings().then(setSettings);
-  }, []);
+    loadAccessSettings().then(setSettings);
+    // Refresh after returning from the unlock screen.
+    return navigation.addListener('focus', () => {
+      loadAccessSettings().then(setSettings);
+    });
+  }, [navigation]);
 
   const handleSoundToggle = async (value: boolean) => {
     const newSettings = { ...settings, soundEnabled: value };
@@ -72,118 +80,42 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
   };
 
   const openPrivacyPolicy = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for External Links (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open Privacy Policy: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('https://flybrewx.github.io/ABC-IOS/privacy.html');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    parentGate.ask('Please solve to open the Privacy Policy:', () => {
+      Linking.openURL('https://flybrewx.github.io/ABC-IOS/privacy.html');
+    });
   };
 
   const openTermsOfService = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for External Links (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open Terms of Use: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('https://flybrewx.github.io/ABC-IOS/terms.html');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    parentGate.ask('Please solve to open the Terms of Use:', () => {
+      Linking.openURL('https://flybrewx.github.io/ABC-IOS/terms.html');
+    });
   };
 
   const handleContactSupport = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for Support (Rule 1.5/1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to contact support: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('mailto:hello@abctouchmove.com?subject=ABC Learning Support');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    parentGate.ask('Please solve to contact support:', () => {
+      Linking.openURL('mailto:hello@abctouchmove.com?subject=ABC Learning Support');
+    });
   };
 
   const handleRestore = async () => {
-    if (FREE_PLAY_ENABLED) return;
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for Restore (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to restore purchases: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              navigation.navigate('Paywall', {
-                initialAction: 'restore',
-                parentApprovedRestore: true,
-              });
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    if (!PAID_UNLOCK_ENABLED) return;
+    parentGate.ask('Please solve to restore purchases:', () => {
+      navigation.navigate('Paywall', {
+        initialAction: 'restore',
+        parentApprovedRestore: true,
+      });
+    });
   };
 
   const handlePurchase = async () => {
-    if (FREE_PLAY_ENABLED) return;
+    if (!PAID_UNLOCK_ENABLED) return;
     navigation.navigate('Paywall');
   };
 
   const handleReset = () => {
     Alert.alert(
       "Reset App?",
-      "This will reset your free games and lock the full version again. (Testing Only)",
+      "This clears saved settings and locks the paid games again. (Testing Only)",
       [
         { text: "Cancel", style: "cancel" },
         { 
@@ -195,7 +127,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
             const { loadSettings } = require('../storage/settings');
             const s = await loadSettings();
             setSettings(s);
-            Alert.alert("Reset Complete", "App is now back to Free Trial mode.");
+            Alert.alert("Reset Complete", "Paid games are locked again.");
           } 
         }
       ]
@@ -234,8 +166,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
             style={[styles.tabItem, activeTab === 'subs' && styles.activeTabItem]} 
             onPress={() => setActiveTab('subs')}
           >
-            <Ionicons name={FREE_PLAY_ENABLED ? 'lock-open-outline' : 'card-outline'} size={20} color={activeTab === 'subs' ? colors.primary : colors.textLight} />
-            <Text style={[styles.tabText, activeTab === 'subs' && styles.activeTabText]}>{FREE_PLAY_ENABLED ? 'Access' : 'PLAN'}</Text>
+            <Ionicons name={PAID_UNLOCK_ENABLED ? 'key-outline' : 'lock-open-outline'} size={20} color={activeTab === 'subs' ? colors.primary : colors.textLight} />
+            <Text style={[styles.tabText, activeTab === 'subs' && styles.activeTabText]}>'Access'</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
@@ -343,24 +275,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="star-outline" size={22} color={colors.primary} />
-                  <Text style={styles.sectionTitle}>{FREE_PLAY_ENABLED ? 'Game Access' : 'Full Version'}</Text>
+                  <Text style={styles.sectionTitle}>Game Access</Text>
                 </View>
                 <View style={styles.aboutRow}>
                   <Text style={styles.aboutLabel}>Status</Text>
-                  <Text style={[styles.aboutValue, { color: FREE_PLAY_ENABLED || settings.isPaid ? colors.success : colors.textLight }]}>
-                    {FREE_PLAY_ENABLED ? 'Free' : settings.isPaid ? 'Premium Unlocked' : 'Free Trial'}
+                  <Text style={[styles.aboutValue, { color: fullAccess ? colors.success : colors.textLight }]}>
+                    {accessStatus}
                   </Text>
                 </View>
-                {FREE_PLAY_ENABLED && (
-                  <Text style={styles.supportDescription}>All activities are available with unlimited play.</Text>
-                )}
-                {!FREE_PLAY_ENABLED && !settings.isPaid && (
+                <Text style={styles.supportDescription}>
+                  {fullAccess
+                    ? 'All 8 activities are unlocked, with unlimited play.'
+                    : `${FREE_ACTIVITY_IDS.length} of 8 activities are free. A one-time purchase unlocks the other ${8 - FREE_ACTIVITY_IDS.length} and every future activity.`}
+                </Text>
+                {!fullAccess && (
                   <>
                     <TouchableOpacity
                       style={[styles.primaryActionButton, { marginTop: spacing.md }]}
                       onPress={handlePurchase}
                     >
-                      <Text style={styles.primaryActionButtonText}>Unlock Full Version - $0.99</Text>
+                      <Text style={styles.primaryActionButtonText}>Unlock All Games</Text>
                     </TouchableOpacity>
                     
                     <View style={styles.legalFooter}>
@@ -376,7 +310,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
                 )}
               </View>
 
-              {!FREE_PLAY_ENABLED && <View style={styles.section}>
+              {PAID_UNLOCK_ENABLED && <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="refresh-circle-outline" size={22} color={colors.primary} />
                   <Text style={styles.sectionTitle}>Account Actions</Text>
@@ -440,7 +374,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
                 
                 <Text style={styles.copyrightText}>© 2026 ABC Touch & Move. All rights reserved.</Text>
                 
-                {__DEV__ && !FREE_PLAY_ENABLED && (
+                {__DEV__ && PAID_UNLOCK_ENABLED && (
                   <TouchableOpacity 
                     onPress={handleReset}
                     onLongPress={handleReset}
@@ -464,6 +398,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
           )}
         </ScrollView>
       </SafeAreaView>
+      {parentGate.element}
     </LinearGradient>
   );
 };

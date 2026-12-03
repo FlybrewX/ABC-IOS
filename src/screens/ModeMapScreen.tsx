@@ -19,8 +19,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { playBackgroundMusic } from '../audio/audio';
-import { loadSettings, saveSettings, FREE_GAMES_LIMIT } from '../storage/settings';
-import { FREE_PLAY_ENABLED } from '../config/access';
+import { loadSettings } from '../storage/settings';
+import { loadAccessSettings } from '../storage/accessState';
+import { ActivityId, AccessState, isActivityLocked } from '../config/access';
+import { LockBadge } from '../components/LockBadge';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
@@ -38,7 +40,7 @@ const COLOR_CLOSET_IMAGE = require('../../assets/images/ui/mode_9.png');
 const ALPHABET_BINGO_IMAGE = require('../../assets/images/ui/mode_10.png');
 
 type BubbleConfig = {
-  id: string;
+  id: ActivityId;
   label: string;
   target: 'Play' | 'ImageMode' | 'BubblePop' | 'LetterTracing' | 'LetterPeekaboo' | 'LetterImageLanes' | 'ColorDressUp' | 'AlphabetBingo';
   image: any;
@@ -152,8 +154,9 @@ const BUBBLES: BubbleConfig[] = [
 
 const FloatingBubble: React.FC<{
   bubble: BubbleConfig;
+  locked: boolean;
   onPress: () => void;
-}> = ({ bubble, onPress }) => {
+}> = ({ bubble, locked, onPress }) => {
   const floatY = useSharedValue(0);
 
   useEffect(() => {
@@ -188,7 +191,7 @@ const FloatingBubble: React.FC<{
         style={[styles.bubble, { width: bubble.size, height: bubble.size, borderRadius: bubble.size / 2 }]}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={bubble.label}
+        accessibilityLabel={locked ? `${bubble.label}, locked` : bubble.label}
         activeOpacity={0.85}
       >
         <ImageBackground
@@ -200,6 +203,11 @@ const FloatingBubble: React.FC<{
           <View style={styles.bubbleGlow} />
         </ImageBackground>
       </TouchableOpacity>
+      {locked && (
+        <View pointerEvents="none" style={[styles.lockAnchor, { left: 14, width: bubble.size, height: bubble.size }]}>
+          <LockBadge size={Math.round(bubble.size * 0.3)} />
+        </View>
+      )}
       <View style={styles.bubbleLabel}>
         <Text style={styles.bubbleText}>{bubble.label}</Text>
         <Text style={styles.bubbleHint}>{bubble.description}</Text>
@@ -210,37 +218,41 @@ const FloatingBubble: React.FC<{
 
 const CompactBubbleCard: React.FC<{
   bubble: BubbleConfig;
+  locked: boolean;
   onPress: () => void;
   bubbleSize: number;
   cardWidth: number;
   cardHeight: number;
-}> = ({ bubble, onPress, bubbleSize, cardWidth, cardHeight }) => (
+}> = ({ bubble, locked, onPress, bubbleSize, cardWidth, cardHeight }) => (
   <TouchableOpacity
     style={[styles.compactCard, { width: cardWidth, height: cardHeight }]}
     onPress={onPress}
     accessibilityRole="button"
-    accessibilityLabel={bubble.label}
+    accessibilityLabel={locked ? `${bubble.label}, locked` : bubble.label}
     testID={`world-map-mode-${bubble.id}`}
     activeOpacity={0.88}
   >
-    <View
-      style={[
-        styles.compactBubble,
-        {
-          width: bubbleSize,
-          height: bubbleSize,
-          borderRadius: bubbleSize / 2,
-        },
-      ]}
-    >
-      <ImageBackground
-        source={bubble.image}
-        style={styles.compactBubbleImageBackground}
-        imageStyle={{ borderRadius: bubbleSize / 2 }}
-        resizeMode="cover"
+    <View style={{ width: bubbleSize, height: bubbleSize }}>
+      <View
+        style={[
+          styles.compactBubble,
+          {
+            width: bubbleSize,
+            height: bubbleSize,
+            borderRadius: bubbleSize / 2,
+          },
+        ]}
       >
-        <View style={styles.bubbleGlow} />
-      </ImageBackground>
+        <ImageBackground
+          source={bubble.image}
+          style={styles.compactBubbleImageBackground}
+          imageStyle={{ borderRadius: bubbleSize / 2 }}
+          resizeMode="cover"
+        >
+          <View style={styles.bubbleGlow} />
+        </ImageBackground>
+      </View>
+      {locked && <LockBadge size={Math.max(22, Math.round(bubbleSize * 0.36))} />}
     </View>
     <View style={styles.compactLabel}>
       <Text style={styles.compactBubbleTitle} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -256,6 +268,8 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
   const isFocused = useIsFocused();
   const useCompactLayout = Math.min(width, height) < 600;
   const [gridArea, setGridArea] = useState({ width: 0, height: 0 });
+  // Until settings load, show no locks rather than flashing them for unlocked families.
+  const [access, setAccess] = useState<AccessState>({ isPaid: true, legacyFreeAccess: true });
   const grid = getWorldMapGridLayout(
     gridArea.width || width - insets.left - insets.right - 24,
     gridArea.height || height - insets.top - insets.bottom - 72,
@@ -269,22 +283,18 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
     loadSettings().then(settings => {
       playBackgroundMusic(settings.bgMusicEnabled, 'home');
     });
+    loadAccessSettings().then(settings => {
+      setAccess({ isPaid: settings.isPaid, legacyFreeAccess: settings.legacyFreeAccess });
+    });
   }, [isFocused]);
 
   const handleBubblePress = async (bubble: BubbleConfig) => {
-    if (!FREE_PLAY_ENABLED) {
-      try {
-        const settings = await loadSettings();
-        if (!settings.isPaid) {
-          if (settings.gamesPlayed >= FREE_GAMES_LIMIT) {
-            navigation.navigate('Paywall');
-            return;
-          }
-          await saveSettings({ ...settings, gamesPlayed: settings.gamesPlayed + 1 });
-        }
-      } catch (e) {
-        console.warn('[ModeMap] Failed to update games played:', e);
-      }
+    // Re-check at tap time so a purchase or restore made elsewhere is respected.
+    const latest = await loadAccessSettings();
+    if (isActivityLocked(bubble.id, latest)) {
+      setAccess({ isPaid: latest.isPaid, legacyFreeAccess: latest.legacyFreeAccess });
+      navigation.navigate('Paywall', { lockedActivity: bubble.label });
+      return;
     }
 
     if (bubble.target === 'BubblePop' || bubble.target === 'ColorDressUp' || bubble.target === 'AlphabetBingo') {
@@ -317,7 +327,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                 onLayout={({ nativeEvent: { layout } }) => setGridArea(previous =>
                   previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width, height: layout.height })}>
                 {BUBBLES.map(bubble => (
-                  <CompactBubbleCard key={bubble.id} bubble={bubble} bubbleSize={grid.bubbleSize}
+                  <CompactBubbleCard key={bubble.id} bubble={bubble} locked={isActivityLocked(bubble.id, access)} bubbleSize={grid.bubbleSize}
                     cardWidth={grid.cardWidth} cardHeight={grid.cardHeight} onPress={() => handleBubblePress(bubble)} />
                 ))}
               </View>
@@ -338,6 +348,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                     <FloatingBubble
                       key={bubble.id}
                       bubble={bubble}
+                      locked={isActivityLocked(bubble.id, access)}
                       onPress={() => handleBubblePress(bubble)}
                     />
                   ))}
@@ -451,6 +462,10 @@ const styles = StyleSheet.create({
   bubbleGlow: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
+  },
+  lockAnchor: {
+    position: 'absolute',
+    top: 0,
   },
   bubbleLabel: {
     marginTop: spacing.sm,

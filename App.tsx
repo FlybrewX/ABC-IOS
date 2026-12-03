@@ -18,7 +18,7 @@ import { LetterImageLanesScreen } from './src/screens/LetterImageLanesScreen';
 import { ColorDressUpScreen } from './src/screens/ColorDressUpScreen';
 import { AlphabetBingoScreen } from './src/screens/AlphabetBingoScreen';
 import { RootStackParamList } from './src/navigation/types';
-import { FREE_PLAY_ENABLED } from './src/config/access';
+import { PAID_UNLOCK_ENABLED } from './src/config/access';
 import { colors } from './src/theme/colors';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -95,7 +95,7 @@ export default function App() {
               name="AlphabetBingo"
               component={AlphabetBingoScreen}
             />
-            {!FREE_PLAY_ENABLED && (
+            {PAID_UNLOCK_ENABLED && (
               <Stack.Screen
                 name="Paywall"
                 component={PaywallScreen}

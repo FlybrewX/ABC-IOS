@@ -32,6 +32,8 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { loadSettings, saveSettings } from '../storage/settings';
+import { hasFullAccess } from '../config/access';
+import { useParentalGate } from '../components/ParentalGate';
 import {
   getConfiguredUnlockProductIds,
   getPlatformUnlockProductId,
@@ -63,6 +65,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   const platformProductId = getPlatformUnlockProductId();
   const isPurchaseConfigured = isUnlockPurchaseConfigured();
   const didAutoRestore = useRef(false);
+  const lockedActivity = route?.params?.lockedActivity;
   const processedTransactions = useRef(new Set<string>());
   const purchaseReady =
     isPurchaseConfigured &&
@@ -72,7 +75,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     !isLoadingStore;
 
   useEffect(() => {
-    loadSettings().then((settings) => setIsPaid(!!settings.isPaid));
+    loadSettings().then((settings) => setIsPaid(hasFullAccess(settings)));
   }, []);
 
   const getUnlockProductKind = (
@@ -95,41 +98,17 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
   const getPriceLabel = () => {
     if (!product?.displayPrice) {
-      return productType === 'subs' ? 'Subscription' : 'One-time payment';
+      return productType === 'subs' ? 'Subscription' : 'One-time purchase';
     }
 
     return productType === 'subs'
       ? `Subscription price ${product.displayPrice}`
-      : `One-time payment of ${product.displayPrice}`;
+      : `One-time purchase: ${product.displayPrice}`;
   };
 
-  const showParentalGate = (
-    message: string,
-    onSuccess: () => void,
-    challengeFactory?: () => { question: string; answer: number }
-  ) => {
-    const defaultChallengeFactory = () => {
-      const a = Math.floor(Math.random() * 5) + 1;
-      const b = Math.floor(Math.random() * 5) + 1;
-      return { question: `${a} + ${b}`, answer: a + b };
-    };
-
-    const { question, answer } = (challengeFactory ?? defaultChallengeFactory)();
-
-    Alert.prompt('Parents Only', `${message}\n${question} = ?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Submit',
-        onPress: (val?: string) => {
-          if (parseInt(val || '0', 10) === answer) {
-            onSuccess();
-            return;
-          }
-
-          Alert.alert('Oops!', "That's not correct. Try again!");
-        },
-      },
-    ]);
+  const parentGate = useParentalGate();
+  const showParentalGate = (message: string, onSuccess: () => void) => {
+    parentGate.ask(message, onSuccess);
   };
 
   const openPrivacyPolicy = () => {
@@ -255,7 +234,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
           setIsPurchasing(false);
           await finalizeUnlockPurchase(purchase);
-          Alert.alert('Thank You!', 'The full version is now unlocked!', [
+          Alert.alert('Thank You!', 'All 8 games are now unlocked!', [
             { text: 'OK', onPress: () => navigation.goBack() },
           ]);
         }
@@ -377,32 +356,11 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
   const handlePurchase = async () => {
     showParentalGate(
-      `To protect your child, please solve:\n${
-        productType === 'subs' ? 'Subscription price is' : 'Full access is'
-      } ${product?.displayPrice ?? '$0.99'}\n`,
+      `${
+        productType === 'subs' ? 'Subscription price is' : 'Unlocking all games costs'
+      } ${product?.displayPrice ?? 'the price shown'}. To continue, please solve:`,
       () => {
         void beginPurchase();
-      },
-      () => {
-        const ops = [
-          () => {
-            const a = Math.floor(Math.random() * 20) + 10;
-            const b = Math.floor(Math.random() * 20) + 10;
-            return { question: `${a} + ${b}`, answer: a + b };
-          },
-          () => {
-            const a = Math.floor(Math.random() * 30) + 20;
-            const b = Math.floor(Math.random() * 15) + 5;
-            return { question: `${a} - ${b}`, answer: a - b };
-          },
-          () => {
-            const a = Math.floor(Math.random() * 8) + 3;
-            const b = Math.floor(Math.random() * 8) + 3;
-            return { question: `${a} x ${b}`, answer: a * b };
-          },
-        ];
-
-        return ops[Math.floor(Math.random() * ops.length)]();
       }
     );
   };
@@ -473,23 +431,25 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         >
           <View style={styles.content}>
             <Text style={styles.emoji}>Grown-Ups Only</Text>
-            <Text style={styles.title}>Unlock Everything!</Text>
+            <Text style={styles.title}>Unlock All 8 Games</Text>
             <Text style={styles.subtitle}>
-              Get the full version of ABC Touch &amp; Move for your little learner.
+              {lockedActivity
+                ? `${lockedActivity} is part of the full version. One purchase opens every activity for your little learner.`
+                : 'One purchase opens every activity in ABC Touch & Move for your little learner.'}
             </Text>
 
             <View style={styles.benefitsCard}>
               <View style={styles.benefitItem}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-                <Text style={styles.benefitText}>Unlimited Play Time</Text>
+                <Text style={styles.benefitText}>Color Closet, Alphabet Bingo, Peekaboo, Picture Match, and Image Lanes</Text>
               </View>
               <View style={styles.benefitItem}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-                <Text style={styles.benefitText}>All 26 Letters and Phonics</Text>
+                <Text style={styles.benefitText}>Pay once: no subscription and no ads, ever</Text>
               </View>
               <View style={styles.benefitItem}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-                <Text style={styles.benefitText}>All Future Updates Included</Text>
+                <Text style={styles.benefitText}>Every future activity included</Text>
               </View>
             </View>
 
@@ -508,7 +468,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                     {getPriceLabel()}
                   </Text>
                   <PrimaryButton
-                    label={isPurchasing ? 'CONTACTING APP STORE...' : 'UNLOCK NOW'}
+                    label={isPurchasing ? 'CONTACTING APP STORE...' : 'UNLOCK ALL GAMES'}
                     onPress={handlePurchase}
                     disabled={!purchaseReady || isRestoring}
                     glow={true}
@@ -572,6 +532,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
           </View>
         </ScrollView>
       </SafeAreaView>
+      {parentGate.element}
     </ImageBackground>
   );
 };
@@ -644,6 +605,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   benefitText: {
+    flexShrink: 1,
     fontSize: 14,
     color: colors.text,
     fontWeight: '600',

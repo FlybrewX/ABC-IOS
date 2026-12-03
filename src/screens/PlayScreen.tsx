@@ -22,8 +22,7 @@ import { typography } from '../theme/typography';
 import { isPad, SCREEN_WIDTH, SCREEN_HEIGHT } from '../utils/device';
 import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { playLetterSound, playWordSound, playBackgroundMusic, playSparkleSound, playAlphabetSong, playScreenIntro, stopAlphabetSong, stopSound, unloadAllSounds } from '../audio/audio';
-import { loadSettings, AppSettings, saveSettings, FREE_GAMES_LIMIT } from '../storage/settings';
-import { FREE_PLAY_ENABLED } from '../config/access';
+import { loadSettings, AppSettings, saveSettings, DEFAULT_SETTINGS } from '../storage/settings';
 import { DraggableLetter } from '../components/DraggableLetter';
 import { PrimaryButton } from '../components/PrimaryButton';
 import Animated, {
@@ -135,12 +134,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const [gridBottom, setGridBottom] = useState(height * 0.6); // Default fallback
   const [isLayoutReady, setIsLayoutReady] = useState(false);
   const [settings, setSettings] = useState<AppSettings>({
-    soundEnabled: true,
-    bgMusicEnabled: true,
+    ...DEFAULT_SETTINGS,
     letterSize: LETTER_SIZE,
-    gamesPlayed: 0,
-    isPaid: false,
-    difficulty: 'easy',
   });
   
   const isFocused = useIsFocused();
@@ -219,11 +214,6 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
         console.log(`[PlayScreen] Focus: bgMusicEnabled=${s.bgMusicEnabled}`);
         playBackgroundMusic(s.bgMusicEnabled, 'play');
         playScreenIntro('play', s.soundEnabled);
-        
-        if (!FREE_PLAY_ENABLED && !s.isPaid && s.gamesPlayed >= FREE_GAMES_LIMIT) {
-          navigation.replace('Paywall');
-          return;
-        }
       });
     } else {
       console.log('[PlayScreen] Blur: pausing music');
@@ -722,18 +712,6 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const handlePlayAgain = () => {
     if (isWinning && !songFinished) return; // Prevent restart while song is playing
     
-    if (!FREE_PLAY_ENABLED && !settings.isPaid && settings.gamesPlayed >= FREE_GAMES_LIMIT) {
-      navigation.navigate('Paywall');
-      return;
-    }
-
-    if (!FREE_PLAY_ENABLED && !settings.isPaid) {
-      const newGamesPlayed = settings.gamesPlayed + 1;
-      const newSettings = { ...settings, gamesPlayed: newGamesPlayed };
-      setSettings(newSettings);
-      saveSettings(newSettings);
-    }
-
     stopAlphabetSong();
 
     // Reset Win State
@@ -795,19 +773,6 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
             )}
             <View style={styles.headerCenter}>
               <Text style={styles.headerTitle}>ABC Learning</Text>
-              {!FREE_PLAY_ENABLED && !settings.isPaid && (
-                <TouchableOpacity 
-                  style={styles.trialBadge}
-                  onPress={() => navigation.navigate('Paywall')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.trialText}>
-                    {settings.gamesPlayed === 0 
-                      ? `${FREE_GAMES_LIMIT} FREE GAMES INCLUDED 🎁` 
-                      : `${Math.max(0, FREE_GAMES_LIMIT - settings.gamesPlayed)} free games remaining 🎁`}
-                  </Text>
-                </TouchableOpacity>
-              )}
               <View style={styles.starsContainer}>
                 {[1, 2, 3, 4, 5].map(star => (
                   <Text key={star} style={[
@@ -1057,18 +1022,6 @@ const styles = StyleSheet.create({
     ...typography.h3,
     fontSize: isPad ? 28 : 20,
     color: colors.text,
-  },
-  trialBadge: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    marginTop: isPad ? 2 : 0,
-  },
-  trialText: {
-    fontSize: isPad ? 10 : 8,
-    color: '#FFF',
-    fontWeight: '800',
   },
   headerCenter: {
     alignItems: 'center',

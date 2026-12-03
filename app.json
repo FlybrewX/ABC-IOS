@@ -2,7 +2,7 @@
   "expo": {
     "name": "ABC Touch Move",
     "slug": "abc-touch-and-move",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.abctouchandmove.app",
-      "buildNumber": "24",
+      "buildNumber": "25",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
