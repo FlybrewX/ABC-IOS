@@ -1,0 +1,94 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { resolve } = require('node:path');
+const { runInNewContext } = require('node:vm');
+const ts = require('typescript');
+
+const load = file => {
+  const exports = {};
+  runInNewContext(ts.transpileModule(readFileSync(resolve(__dirname, '..', file), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, { exports, require });
+  return exports;
+};
+const plain = v => JSON.parse(JSON.stringify(v));
+const m = load('src/data/funModes.ts');
+
+// Small deterministic random for repeatable rounds.
+const seeded = seed => () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+
+test('level grows with finished rounds and stops at the top level', () => {
+  assert.equal(m.levelFromWins(0, 4), 1);
+  assert.equal(m.levelFromWins(2, 4), 3);
+  assert.equal(m.levelFromWins(99, 4), 4);
+});
+
+test('monster cookies: distinct letters, target included, right count and kind per level', () => {
+  for (let seed = 1; seed < 200; seed += 1) {
+    for (const [level, count] of [[1, 3], [2, 4], [3, 3], [4, 4]]) {
+      const r = plain(m.monsterRound(level, seed % 3, null, seeded(seed)));
+      assert.equal(r.options.length, count);
+      assert.equal(new Set(r.options).size, count);
+      assert.ok(r.options.includes(r.target));
+    }
+  }
+  assert.equal(m.monsterRound(1, 0, null, seeded(3)).show, 'letter');
+  assert.equal(m.monsterRound(3, 0, null, seeded(3)).show, 'picture');
+  assert.equal(m.monsterRound(4, 0, null, seeded(3)).show, 'letter');
+  assert.equal(m.monsterRound(4, 1, null, seeded(3)).show, 'picture');
+});
+
+test('the monster never asks for the same letter twice in a row', () => {
+  let previous = null;
+  const random = seeded(42);
+  for (let i = 0; i < 300; i += 1) {
+    const r = m.monsterRound(2, i, previous, random);
+    assert.notEqual(r.target, previous);
+    previous = r.target;
+  }
+});
+
+test('memory deck has one letter and one picture card per letter', () => {
+  for (const level of [1, 2, 3, 4]) {
+    const pairs = m.memoryPairsForLevel(level);
+    const deck = plain(m.memoryDeck(pairs, seeded(level * 7)));
+    assert.equal(deck.length, pairs * 2);
+    assert.equal(new Set(deck.map(c => c.id)).size, deck.length);
+    const letters = [...new Set(deck.map(c => c.letter))];
+    assert.equal(letters.length, pairs);
+    letters.forEach(l => {
+      assert.deepEqual(deck.filter(c => c.letter === l).map(c => c.kind).sort(), ['letter', 'picture']);
+    });
+    const grid = m.memoryGrid(pairs);
+    assert.equal(grid.cols * grid.rows, pairs * 2);
+  }
+});
+
+test('a memory pair is the same letter on a letter card and a picture card', () => {
+  const a = { id: 'A-letter', letter: 'A', kind: 'letter' };
+  assert.equal(m.isMemoryPair(a, { id: 'A-picture', letter: 'A', kind: 'picture' }), true);
+  assert.equal(m.isMemoryPair(a, { id: 'B-picture', letter: 'B', kind: 'picture' }), false);
+  assert.equal(m.isMemoryPair(a, a), false);
+});
+
+test('train cars are consecutive letters with gaps after the first car', () => {
+  for (let seed = 1; seed < 300; seed += 1) {
+    for (const [level, cars, gaps, choices] of [[1, 4, 1, 3], [2, 5, 1, 3], [3, 5, 2, 4], [4, 6, 2, 4]]) {
+      const r = plain(m.trainRound(level, seeded(seed)));
+      assert.equal(r.cars.length, cars);
+      r.cars.forEach((c, i) => i > 0 && assert.equal(c.charCodeAt(0), r.cars[i - 1].charCodeAt(0) + 1));
+      assert.equal(r.gaps.length, gaps);
+      assert.ok(r.gaps.every(g => g >= 1 && g < cars));
+      assert.equal(new Set(r.gaps).size, gaps);
+      assert.equal(r.choices.length, choices);
+      assert.equal(new Set(r.choices).size, choices);
+      r.gaps.forEach(g => assert.ok(r.choices.includes(r.cars[g])));
+      const distractors = r.choices.filter(c => !r.gaps.some(g => r.cars[g] === c));
+      distractors.forEach(d => assert.ok(!r.cars.includes(d)));
+    }
+  }
+});

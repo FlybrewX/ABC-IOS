@@ -16,6 +16,9 @@ export type RootStackParamList = {
   ColorDressUp: undefined;
   AlphabetBingo: undefined;
   StickerBook: undefined;
+  HungryMonster: undefined;
+  MemoryCards: undefined;
+  AlphabetTrain: undefined;
   Paywall: { initialAction?: string; parentApprovedRestore?: boolean; lockedActivity?: string } | undefined;
 };
 

@@ -24,6 +24,7 @@ import { loadSettings } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { ActivityId, AccessState, isActivityLocked } from '../config/access';
 import { LockBadge, TryBadge } from '../components/LockBadge';
+import { LinearGradient } from 'expo-linear-gradient';
 import { loadProgress, spendActivityTry } from '../storage/progress';
 import { canTryActivity, EMPTY_PROGRESS, nextAdventure, petStageFor, Progress } from '../data/rewards';
 import { STICKER_IMAGES } from '../data/stickerImages';
@@ -68,12 +69,17 @@ const PEEKABOO_IMAGE = require('../../assets/images/ui/mode_7.png');
 const LETTER_IMAGE_LANES_IMAGE = require('../../assets/images/ui/mode_8.png');
 const COLOR_CLOSET_IMAGE = require('../../assets/images/ui/mode_9.png');
 const ALPHABET_BINGO_IMAGE = require('../../assets/images/ui/mode_10.png');
+const MEMORY_CARDS_IMAGE = require('../../assets/images/ui/mode_5.png');
 
 type BubbleConfig = {
   id: ActivityId;
   label: string;
-  target: 'Play' | 'ImageMode' | 'BubblePop' | 'LetterTracing' | 'LetterPeekaboo' | 'LetterImageLanes' | 'ColorDressUp' | 'AlphabetBingo';
-  image: any;
+  target: 'Play' | 'ImageMode' | 'BubblePop' | 'LetterTracing' | 'LetterPeekaboo' | 'LetterImageLanes' | 'ColorDressUp' | 'AlphabetBingo'
+    | 'HungryMonster' | 'MemoryCards' | 'AlphabetTrain';
+  /** Map artwork; when absent, `emoji` is drawn on a coloured bubble until the art arrives. */
+  image?: any;
+  emoji?: string;
+  tint?: [string, string];
   description: string;
   top: number;
   left?: number;
@@ -180,7 +186,58 @@ const BUBBLES: BubbleConfig[] = [
     drift: 10,
     duration: 2250,
   },
+  {
+    id: 'monster',
+    label: 'Hungry Monster',
+    target: 'HungryMonster',
+    emoji: '👾',
+    tint: ['#B6F0CF', '#7ED6A5'],
+    description: 'Feed the monster the letter it wants',
+    top: 60,
+    left: 1240,
+    size: 150,
+    drift: 12,
+    duration: 2300,
+  },
+  {
+    id: 'memory',
+    label: 'Memory Cards',
+    target: 'MemoryCards',
+    image: MEMORY_CARDS_IMAGE,
+    description: 'Flip cards to find letter and picture pairs',
+    top: 290,
+    left: 1240,
+    size: 150,
+    drift: 11,
+    duration: 2150,
+  },
+  {
+    id: 'train',
+    label: 'Alphabet Train',
+    target: 'AlphabetTrain',
+    emoji: '🚂',
+    tint: ['#CFEFFF', '#7FC4F0'],
+    description: 'Fill the missing letters and drive the train',
+    top: 175,
+    left: 1520,
+    size: 150,
+    drift: 10,
+    duration: 2400,
+  },
 ];
+
+// Mode artwork, or a coloured bubble with an emoji for modes whose art isn't drawn yet.
+const BubbleArt: React.FC<{ bubble: BubbleConfig; size: number; style: any }> = ({ bubble, size, style }) =>
+  bubble.image ? (
+    <ImageBackground source={bubble.image} style={style} imageStyle={{ borderRadius: size / 2 }} resizeMode="cover">
+      <View style={styles.bubbleGlow} />
+    </ImageBackground>
+  ) : (
+    <LinearGradient colors={bubble.tint ?? ['#FFF3C4', '#FFC94D']} style={[style, { borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={{ fontSize: size * 0.5, lineHeight: size * 0.62 }}>{bubble.emoji}</Text>
+      <View style={styles.bubbleGlow} />
+    </LinearGradient>
+  );
 
 const FloatingBubble: React.FC<{
   bubble: BubbleConfig;
@@ -226,14 +283,7 @@ const FloatingBubble: React.FC<{
         accessibilityLabel={locked ? (canTry ? `${bubble.label}, try it once` : `${bubble.label}, locked`) : bubble.label}
         activeOpacity={0.85}
       >
-        <ImageBackground
-          source={bubble.image}
-          style={styles.bubbleImageBackground}
-          imageStyle={{ borderRadius: bubble.size / 2 }}
-          resizeMode="cover"
-        >
-          <View style={styles.bubbleGlow} />
-        </ImageBackground>
+        <BubbleArt bubble={bubble} size={bubble.size} style={styles.bubbleImageBackground} />
       </TouchableOpacity>
       {locked && (
         <View pointerEvents="none" style={[styles.lockAnchor, { left: 14, width: bubble.size, height: bubble.size }]}>
@@ -280,14 +330,7 @@ const CompactBubbleCard: React.FC<{
           },
         ]}
       >
-        <ImageBackground
-          source={bubble.image}
-          style={styles.compactBubbleImageBackground}
-          imageStyle={{ borderRadius: bubbleSize / 2 }}
-          resizeMode="cover"
-        >
-          <View style={styles.bubbleGlow} />
-        </ImageBackground>
+        <BubbleArt bubble={bubble} size={bubbleSize} style={styles.compactBubbleImageBackground} />
       </View>
       {locked && (canTry
         ? <TryBadge size={Math.max(22, Math.round(bubbleSize * 0.36))} />
@@ -319,7 +362,23 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
     gridArea.height || height - insets.top - insets.bottom - 72,
     BUBBLES.length, width > height,
   );
-  const mapCanvasWidth = useMemo(() => Math.max(1240, width + spacing.xl * 2), [width]);
+  // Large-screen map: bubbles are spread over a grid that fits the visible area, so every
+  // activity is on screen without scrolling however many there are.
+  const [floatArea, setFloatArea] = useState({ width: 0, height: 0 });
+  const floating = useMemo(() => {
+    const cols = Math.ceil(BUBBLES.length / 3);
+    const rows = Math.ceil(BUBBLES.length / cols);
+    const cellW = floatArea.width / cols;
+    const cellH = floatArea.height / rows;
+    const size = Math.max(90, Math.min(150, cellH - 84, cellW - 48));
+    return BUBBLES.map((bubble, i) => {
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, BUBBLES.length - row * cols);
+      const col = i % cols;
+      const offset = ((cols - inRow) * cellW) / 2;
+      return { ...bubble, size, top: row * cellH + 6, left: offset + col * cellW + (cellW - size - 28) / 2, right: undefined };
+    });
+  }, [floatArea.height, floatArea.width]);
 
   useEffect(() => {
     if (!isFocused) return;
@@ -347,7 +406,8 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
       setProgress(await spendActivityTry(bubble.id));
     }
 
-    if (bubble.target === 'BubblePop' || bubble.target === 'ColorDressUp' || bubble.target === 'AlphabetBingo') {
+    if (bubble.target === 'BubblePop' || bubble.target === 'ColorDressUp' || bubble.target === 'AlphabetBingo'
+      || bubble.target === 'HungryMonster' || bubble.target === 'MemoryCards' || bubble.target === 'AlphabetTrain') {
       navigation.navigate(bubble.target);
       return;
     }
@@ -399,9 +459,10 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                 contentContainerStyle={styles.mapScroll}
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                onLayout={e => setFloatArea({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height - spacing.sm })}
               >
-                <View style={[styles.mapCanvas, { width: mapCanvasWidth }]}>
-                  {BUBBLES.map(bubble => (
+                <View style={[styles.mapCanvas, { width: floatArea.width || width }]}>
+                  {floatArea.width > 0 && floating.map(bubble => (
                     <FloatingBubble
                       key={bubble.id}
                       bubble={bubble}

@@ -27,6 +27,9 @@ const GAME_NAMES: Record<ActivityId, string> = {
   lanes: 'Image Lanes',
   dressUp: 'Color Closet',
   bingo: 'Alphabet Bingo',
+  monster: 'Hungry Monster',
+  memory: 'Memory Cards',
+  train: 'Alphabet Train',
 };
 
 const LEVEL_STYLE = {

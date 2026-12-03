@@ -124,7 +124,7 @@ export const applyWin = (p: Progress, activity: ActivityId, now: Date): WinResul
 // ---- Story map ---------------------------------------------------------------------
 
 /** Journey order on the World Map: the free games first, then the rest. */
-export const JOURNEY: ActivityId[] = ['touch', 'bubble', 'tracing', 'image', 'peekaboo', 'lanes', 'dressUp', 'bingo'];
+export const JOURNEY: ActivityId[] = ['touch', 'bubble', 'tracing', 'image', 'monster', 'peekaboo', 'memory', 'lanes', 'train', 'dressUp', 'bingo'];
 
 /** The first open activity on the journey not yet finished, or null when all are done. */
 export const nextAdventure = (p: Progress, isLocked: (id: ActivityId) => boolean) =>

@@ -36,7 +36,7 @@ import { useParentalGate } from '../components/ParentalGate';
 import { loadProgress } from '../storage/progress';
 import { EMPTY_PROGRESS, letterOfTheDay, petStageFor, Progress } from '../data/rewards';
 import { STICKER_IMAGES } from '../data/stickerImages';
-import { hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
+import { hasFullAccess, PAID_UNLOCK_ENABLED, TOTAL_ACTIVITIES } from '../config/access';
 import { NavigationProp } from '../navigation/types';
 
 const DECO_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
@@ -328,7 +328,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <TouchableOpacity style={[styles.trialBadge, compactLandscape && styles.trialBadgeLandscape]}
               onPress={handleUpgradePress} activeOpacity={0.7} accessibilityRole="button">
               <Text style={styles.trialInfo} numberOfLines={1} adjustsFontSizeToFit>
-                Grown-ups: unlock all 8 games 🔓
+                Grown-ups: unlock all {TOTAL_ACTIVITIES} games 🔓
               </Text>
             </TouchableOpacity>
           )}

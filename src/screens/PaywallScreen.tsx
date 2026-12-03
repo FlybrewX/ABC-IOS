@@ -34,7 +34,7 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { loadSettings, saveSettings } from '../storage/settings';
-import { hasFullAccess } from '../config/access';
+import { hasFullAccess, TOTAL_ACTIVITIES } from '../config/access';
 import { useParentalGate } from '../components/ParentalGate';
 
 const PAYWALL_HERO = require('../../assets/images/ui/paywall-hero.png');
@@ -242,7 +242,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
 
           setIsPurchasing(false);
           await finalizeUnlockPurchase(purchase);
-          Alert.alert('Thank You!', 'All 8 games are now unlocked!', [
+          Alert.alert('Thank You!', `All ${TOTAL_ACTIVITIES} games are now unlocked!`, [
             { text: 'OK', onPress: () => navigation.goBack() },
           ]);
         }
@@ -443,7 +443,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                 resizeMode="contain" accessibilityIgnoresInvertColors accessible={false} />
             )}
             <Text style={styles.emoji}>Grown-Ups Only</Text>
-            <Text style={styles.title}>Unlock All 8 Games</Text>
+            <Text style={styles.title}>Unlock All {TOTAL_ACTIVITIES} Games</Text>
             <Text style={styles.subtitle}>
               {lockedActivity
                 ? `${lockedActivity} is part of the full version. One purchase opens every activity for your little learner.`

@@ -20,7 +20,16 @@ export type ActivityId =
   | 'peekaboo'
   | 'lanes'
   | 'dressUp'
-  | 'bingo';
+  | 'bingo'
+  | 'monster'
+  | 'memory'
+  | 'train';
+
+/** Every activity on the World Map; its length is the game count shown to parents. */
+export const ALL_ACTIVITY_IDS: readonly ActivityId[] = [
+  'touch', 'image', 'bubble', 'tracing', 'peekaboo', 'lanes', 'dressUp', 'bingo', 'monster', 'memory', 'train',
+];
+export const TOTAL_ACTIVITIES = ALL_ACTIVITY_IDS.length;
 
 export const FREE_ACTIVITY_IDS: readonly ActivityId[] = ['touch', 'bubble', 'tracing'];
 

@@ -18,6 +18,9 @@ import { LetterImageLanesScreen } from './src/screens/LetterImageLanesScreen';
 import { ColorDressUpScreen } from './src/screens/ColorDressUpScreen';
 import { AlphabetBingoScreen } from './src/screens/AlphabetBingoScreen';
 import { StickerBookScreen } from './src/screens/StickerBookScreen';
+import { HungryMonsterScreen } from './src/screens/HungryMonsterScreen';
+import { MemoryCardsScreen } from './src/screens/MemoryCardsScreen';
+import { AlphabetTrainScreen } from './src/screens/AlphabetTrainScreen';
 import { RewardOverlay } from './src/components/RewardOverlay';
 import { RootStackParamList } from './src/navigation/types';
 import { PAID_UNLOCK_ENABLED } from './src/config/access';
@@ -98,6 +101,9 @@ export default function App() {
               component={AlphabetBingoScreen}
             />
             <Stack.Screen name="StickerBook" component={StickerBookScreen} />
+            <Stack.Screen name="HungryMonster" component={HungryMonsterScreen} />
+            <Stack.Screen name="MemoryCards" component={MemoryCardsScreen} />
+            <Stack.Screen name="AlphabetTrain" component={AlphabetTrainScreen} />
             {PAID_UNLOCK_ENABLED && (
               <Stack.Screen
                 name="Paywall"

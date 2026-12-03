@@ -25,7 +25,7 @@ import { ParentReport } from '../components/ParentReport';
 import { loadProgress, resetProgress, setChildName } from '../storage/progress';
 import { cleanChildName, EMPTY_PROGRESS, petStageFor, Progress, STICKERS, totalWins } from '../data/rewards';
 import { playLetterSound } from '../audio/audio';
-import { FREE_ACTIVITY_IDS, hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
+import { FREE_ACTIVITY_IDS, hasFullAccess, PAID_UNLOCK_ENABLED, TOTAL_ACTIVITIES } from '../config/access';
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 
@@ -374,8 +374,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
                 </View>
                 <Text style={styles.supportDescription}>
                   {fullAccess
-                    ? 'All 8 activities are unlocked, with unlimited play.'
-                    : `${FREE_ACTIVITY_IDS.length} of 8 activities are free. A one-time purchase unlocks the other ${8 - FREE_ACTIVITY_IDS.length} and every future activity.`}
+                    ? `All ${TOTAL_ACTIVITIES} activities are unlocked, with unlimited play.`
+                    : `${FREE_ACTIVITY_IDS.length} of ${TOTAL_ACTIVITIES} activities are free. A one-time purchase unlocks the other ${TOTAL_ACTIVITIES - FREE_ACTIVITY_IDS.length} and every future activity.`}
                 </Text>
                 {!fullAccess && (
                   <>
