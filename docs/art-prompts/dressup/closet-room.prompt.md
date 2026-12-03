@@ -1,0 +1,34 @@
+# Color Closet dressing room
+
+Generated with the built-in imagegen tool. The original generation used a temporary blocking guide plus `assets/images/stickers/sticker-tshirt.png`, `assets/images/stickers/sticker-crown.png`, and `assets/images/background.png`. Each refinement used the preceding room render as its edit target. The crop preview uses `assets/images/characters/dress-up-boy-base.png`; both mascot bases were checked for style and contrast.
+Final file is `assets/images/dressup/closet-room.png`, 1536 × 1536 pixels, exported as opaque RGB.
+
+## Final imagegen prompts
+
+### Room generation
+
+Use case: stylized-concept.
+Asset type: one original, fully opaque, square environment background for the character stage in a preschool dress-up game. Deliver a 1536 by 1536 square composition.
+Input images: the first image is a STRICT blocking guide for the geometry and positions. Replace the guide's flat shapes with genuinely modeled and softly lit three-dimensional cartoon room objects; retain their exact approximate positions and proportions. References two and three show the app's polished rounded 3D materials, and reference four informs the gentle pastel palette only. Keep the actual scene an empty indoor room.
+Subject: a cozy straight-on, child-friendly dressing room, frontal elevation, with a softly mint-green matte wall. On the left is one small cream-framed vertical window with a clear gentle sky, a little cloud and two pastel blush curtains. On the right is one pleasantly rounded slim warm-lavender open wardrobe with a rail holding just three little visible colorful empty hangers and a simple base drawer. Use detailed but uncomplicated rounded trim, friendly proportions and warm filtered light. A little warm oak floor starts at 65% of canvas height, with subtle gentle plank seams. A wide soft round dusty lilac-blush rug is centered on the floor below the center of the image, matching the oval and placement in the guide. The rug is quiet and simple, with a soft beveled edge and fine textile grain.
+Composition: the left window and curtains are entirely between 14% and 29% of full canvas width, roughly 23% through 48% of height. The complete right wardrobe is entirely between 71% and 86% of width, roughly 21% through 69% of height. The central 40% width, from x=30% to x=70%, is intentionally open quiet mint wall and rug and floor, with a subtle smooth tone-on-tone wall texture in the periphery. Maintain plenty of breathing room on both outer sides. Center-cropping to tall 3:4 removes the outer 12.5% on each left and right edge. Center-cropping to wide 6:5 removes the outer 8.33% on each top and bottom edge. Make the complete curtains, window, hangers and the wardrobe visible in both crops and keep the outer top and bottom ten percent unimportant. Use low-perspective near-frontal floor and a horizontal baseboard.
+Style: polished softly sculpted 3D cartoon interior with rounded edges, delicate contact shadows, gently modeled surfaces and soft bounce lighting. Match the app's 3D world as a quiet backdrop. Use subdued pastel paint, warm hazy daylight, gentle dimensional accents and restrained contrast to let the separately composited character be brighter. Floor and rug must feel subtly rendered rather than big graphic shapes.
+Constraints: square opaque artwork extends to every edge. Keep the center empty of furniture, window, decorations, toys, signs and other details. No people, animals, figures, jewelry, lettering, numbers, logos, UI, frames or watermarks. No dark corners, strong cast light in the middle or intense contrast.
+
+### Furnishing inset refinement
+
+Use case: precise-object-edit.
+Asset type: final square opaque Color Closet dressing-room background for a preschool game.
+Input images: the first image is the edit target. Preserve its existing softly modeled mint room, honey oak floor and round lilac rug. The second image is the composition guide showing the narrower allowed bands for the furnishings.
+Make a targeted correction to crop-safe horizontal placement, with generous extra mint wall visible from the sides. Make the entire left pink-curtained window approximately 23 percent narrower at nearly the same center and height. All of its pink curtains, rounded golden rod ends, frame and sill must now fit within x=15.0% to x=28.8% of the full square. It will still look like a properly proportioned vertical window. Make the complete lavender open wardrobe and its base approximately 22 percent narrower, keeping its height, drawer, empty rear surface and its three colored hangers. It should fit within x=71.2% to x=85.0% of the full square, again with proper proportions. The empty central mint wall must now be even wider than before. Leave the ceiling-height mint area, the soft room lighting, light wall texture, carpet and flooring in the same positions and colors. Keep a frontal view with the same baseboard at roughly 65% down the square.
+A centered 3:4 crop removes x=0–12.5% and x=87.5–100% of the square. Both foreground furnishings must be clearly visible with at least 2.5% of the original square width between their outer edge and that crop edge. A 6:5 crop removes 8.33% top and bottom, so preserve the same roomy vertical spacing. The central 40% of the image is unobstructed plain mint wall and the existing centered rug, available for a game character later.
+Keep the same painterly soft polished three-dimensional cartoon rendering. Fully opaque square with no people, letters, signs, new objects, borders, watermarks or guide marks.
+
+### Window position refinement
+
+Use case: precise-object-edit.
+Input: the attached square room is the exact edit target. Keep the softly rendered mint wall, baseboard, honey oak flooring, oval pink rug and right-side lavender wardrobe visually identical, including their sizes and positions. No changes to the wardrobe or the floor.
+Only edit: move the complete left window with pink curtains, curtain rod, sill and subtle immediate shadow to the RIGHT by approximately 2.5 percent of the full square width, with size and vertical position unchanged. The left edge of the entire rod and curtain should be approximately one sixth of the way across the full image, leaving visibly more mint wall on its left. On the 1254-by-1254 source, move from x=164–353 to about x=196–385. Keep the window entirely on the left, with no new furnishings in the center. Seamlessly reconstruct the exposed mint wall to its left with the existing color and texture.
+This is to give the window a clear inset margin when a centered 3:4 crop cuts away the leftmost 12.5% of the square. Preserve the exact softly rounded 3D illustration, daylight, all original composition except this horizontal shift, and a fully opaque square. No people, lettering, decorations, other revisions, watermark or border.
+
+> Shipped in the app as a JPG (quality 86) at the same path with a `.jpg` extension, to keep the download small.

@@ -1,9 +1,8 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { DressUpCharacter, DressUpItemArt } from '../components/DressUpArt';
@@ -16,6 +15,9 @@ import { BaseScreenProps } from '../navigation/types';
 import { startDressUpCelebration } from '../utils/dressUpCelebration';
 import { celebrateWin } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+
+const CLOSET_ROOM = require('../../assets/images/dressup/closet-room.jpg');
+const CLOSET_WALLPAPER = require('../../assets/images/dressup/closet-wallpaper.jpg');
 
 type Phase = 'choosing' | 'dressed' | 'complete';
 
@@ -309,7 +311,8 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
   }));
 
   return (
-    <LinearGradient colors={['#FFF9EE', '#FFF4E9']} style={styles.background}>
+    <View style={styles.background}>
+      <Image source={CLOSET_WALLPAPER} resizeMode="cover" style={styles.fillImage} />
       <SafeAreaView style={styles.safeArea}>
         <View style={[styles.header, compact && styles.headerCompact, shortLayout && styles.headerShort]}>
           <GameBackButton onPress={() => navigation.popTo('WorldMap')} label="Back to World Map" compact={compact} />
@@ -321,14 +324,13 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
         </View>
 
         <View style={[styles.playArea, landscape ? styles.landscape : styles.portrait, compact && styles.playAreaCompact]}>
-          <LinearGradient colors={['#E9F3FB', '#EEEAF7']} onLayout={event => setStageHeight(event.nativeEvent.layout.height)} style={[styles.characterStage, !landscape && styles.characterStagePortrait]}>
-            <View style={styles.roomWindow}><View style={styles.windowCross} /><View style={styles.windowCrossVertical} /></View>
-            <View style={styles.floor} />
+          <View onLayout={event => setStageHeight(event.nativeEvent.layout.height)} style={[styles.characterStage, !landscape && styles.characterStagePortrait]}>
+            <Image source={CLOSET_ROOM} resizeMode="cover" style={styles.fillImage} />
             <Animated.View ref={characterRef} collapsable={false} testID="dress-up-character"
               accessible accessibilityLabel={`${character === 'girl' ? 'Girl' : 'Boy'} dress-up character`} style={[styles.character, characterStyle]}>
               <DressUpCharacter height={characterHeight} character={character} outfit={outfit} activeItem={round.item.id} isHappy={phase !== 'choosing'} showDropHint={dragging} />
             </Animated.View>
-          </LinearGradient>
+          </View>
 
           <Animated.View testID="dress-up-round" style={[styles.wardrobe, compact && styles.wardrobeCompact, shortLayout && styles.wardrobeShort, wardrobeStyle]}>
             {phase === 'complete' ? (
@@ -385,12 +387,13 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
           </Animated.View>
         </View>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  background: { flex: 1 },
+  background: { flex: 1, backgroundColor: '#FFF8EC' },
+  fillImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   safeArea: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 18 },
   headerCompact: { paddingTop: 4, paddingBottom: 8, paddingHorizontal: 18 },
@@ -409,10 +412,6 @@ const styles = StyleSheet.create({
   portrait: { flexDirection: 'column', gap: 14, paddingHorizontal: 16, paddingBottom: 12 },
   characterStage: { flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 2, borderColor: '#FFFFFF' },
   characterStagePortrait: { flex: 1.15 },
-  roomWindow: { position: 'absolute', top: '12%', left: '12%', width: 66, height: 76, backgroundColor: '#FFFAE0', borderWidth: 5, borderColor: '#FFFFFF', borderRadius: 18, transform: [{ rotate: '-6deg' }] },
-  windowCross: { position: 'absolute', top: 31, width: 56, height: 4, backgroundColor: '#FFFFFF' },
-  windowCrossVertical: { position: 'absolute', left: 26, width: 4, height: 66, backgroundColor: '#FFFFFF' },
-  floor: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '21%', backgroundColor: '#DED9EB', borderTopWidth: 3, borderTopColor: '#D3CDE2' },
   character: { alignItems: 'center', justifyContent: 'center' },
   wardrobe: { flex: 1.12, zIndex: 10, justifyContent: 'space-between', paddingVertical: 20 },
   wardrobeCompact: { paddingVertical: 4 },
