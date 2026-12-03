@@ -43,9 +43,11 @@ const HINT_DELAY = 4000; // 4 seconds before showing hint
 const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
-import { celebrateWin, recordLetter } from '../storage/progress';
+import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
+import { touchChunks } from '../data/funModes';
+import { WinCelebration } from '../components/WinCelebration';
 import { LETTER_IMAGES } from '../data/letterImages';
-import { cheerOnCorrect } from '../audio/praise';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 // Initial layout values for StyleSheet (static)
@@ -133,6 +135,22 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const [placedLetters, setPlacedLetters] = useState<string[]>([]);
   const [unplacedLetters, setUnplacedLetters] = useState<LetterItem[]>([]);
   const [nextExpected, setNextExpected] = useState('A');
+  // Short rounds: the board fills a few letters at a time (see touchChunks).
+  const [chunks, setChunks] = useState<string[][] | null>(null);
+  const [chunkIndex, setChunkIndex] = useState(0);
+  const [chunkBanner, setChunkBanner] = useState<string | null>(null);
+  const chunksRef = useRef<string[][] | null>(null);
+  const chunkIndexRef = useRef(0);
+  const finishedChunk = useRef(-1);
+  const chunkTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    loadProgress().then(p => {
+      const c = touchChunks(p.wins.touch ?? 0);
+      chunksRef.current = c;
+      setChunks(c);
+    });
+    return () => chunkTimers.current.forEach(clearTimeout);
+  }, []);
   const [draggingLetter, setDraggingLetter] = useState<string | null>(null);
   const [songFinished, setSongFinished] = useState(false);
   const [playAgainVisible, setPlayAgainVisible] = useState(false);
@@ -249,10 +267,10 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   }, []);
 
   useEffect(() => {
-    if (isLayoutReady && unplacedLetters.length === 0 && placedLetters.length === 0) {
-      initializeLetters();
+    if (isLayoutReady && chunks && unplacedLetters.length === 0 && placedLetters.length === 0) {
+      initializeLetters(chunks[0]);
     }
-  }, [isLayoutReady]);
+  }, [isLayoutReady, chunks]);
 
   // Fallback for measurement failure (ensure game starts after 3 seconds anyway)
   useEffect(() => {
@@ -546,9 +564,35 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
       
       if (newPlaced.length === ALPHABET.length) {
         showWinEffect();
+      } else {
+        const chunk = chunksRef.current?.[chunkIndexRef.current];
+        if (chunk && chunk.every(l => newPlaced.includes(l))) finishChunk();
       }
       
       return newPlaced;
+    });
+  };
+
+  // A short round is done: a little party, then the next letters arrive.
+  const finishChunk = () => {
+    const index = chunkIndexRef.current;
+    if (finishedChunk.current === index) return;
+    finishedChunk.current = index;
+    const all = chunksRef.current ?? [];
+    const later = (ms: number, fn: () => void) => chunkTimers.current.push(setTimeout(fn, ms));
+    later(1900, () => {
+      setChunkBanner(['Super!', 'Great job!', 'Keep going!'][index % 3]);
+      playSparkleSound(settings.soundEnabled);
+      playCheer(settings.soundEnabled, 150);
+    });
+    later(4000, () => {
+      setChunkBanner(null);
+      const next = index + 1;
+      if (next < all.length) {
+        chunkIndexRef.current = next;
+        setChunkIndex(next);
+        initializeLetters(all[next], false);
+      }
     });
   };
 
@@ -756,7 +800,18 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     setTimeout(updateTargetLayouts, 100);
     setTimeout(updateTargetLayouts, 500);
     playBackgroundMusic(settings.bgMusicEnabled, 'play', true);
-    initializeLetters(ALPHABET, false);
+    chunkTimers.current.forEach(clearTimeout);
+    chunkTimers.current = [];
+    setChunkBanner(null);
+    finishedChunk.current = -1;
+    loadProgress().then(p => {
+      const c = touchChunks(p.wins.touch ?? 0);
+      chunksRef.current = c;
+      chunkIndexRef.current = 0;
+      setChunks(c);
+      setChunkIndex(0);
+      initializeLetters(c[0], false);
+    });
   };
 
   const decorations = useRef(
@@ -848,6 +903,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
                     { width: TARGET_SIZE, height: TARGET_SIZE + (isPad ? 15 : 10) },
                     placedLetters.includes(letter) && { borderColor: letterColor, borderStyle: 'solid' },
                     placedLetters.includes(letter) && { backgroundColor: letterColor + '15' },
+                    // Letters for a later short round wait quietly.
+                    !placedLetters.includes(letter) && chunks && !chunks[chunkIndex]?.includes(letter) && !isWinning && { opacity: 0.35 },
                     isWinHighlight && { 
                       backgroundColor: colors.accent + '60', 
                       borderColor: colors.accent, 
@@ -1017,6 +1074,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
           <Text style={styles.fingerEmoji}>👆</Text>
         </Animated.View>
       )}
+      <WinCelebration title={chunkBanner} subtitle="More letters are coming!" color="#FF6B6B" />
     </ImageBackground>
   </View>
   );

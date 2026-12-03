@@ -21,6 +21,22 @@ const pickLetters = (count: number, exclude: string[], random: Random) =>
 /** Level from finished rounds, so a child keeps their progress between visits. */
 export const levelFromWins = (wins: number, maxLevel: number) => Math.min(maxLevel, Math.max(1, wins + 1));
 
+// ---- Touch & Move -----------------------------------------------------------------
+
+/** Letters per short round: little ones fill the board in four bites, then two, then all at once. */
+export const touchRoundSizes = (wins: number): number[] => (wins <= 0 ? [6, 7, 6, 7] : wins <= 2 ? [13, 13] : [26]);
+
+/** The alphabet split into consecutive short rounds (A–F, G–M, ...). */
+export const touchChunks = (wins: number): string[][] => {
+  const chunks: string[][] = [];
+  let start = 0;
+  for (const size of touchRoundSizes(wins)) {
+    chunks.push(ALPHABET.slice(start, start + size));
+    start += size;
+  }
+  return chunks;
+};
+
 // ---- Hungry Monster ----------------------------------------------------------------
 
 export const MONSTER_FEEDS_PER_ROUND = 10;

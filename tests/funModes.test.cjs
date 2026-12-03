@@ -98,3 +98,12 @@ test('hungry monster level 1 is a short round', () => {
   assert.equal(m.monsterFeedsForLevel(2), m.MONSTER_FEEDS_PER_ROUND);
   assert.equal(m.monsterFeedsForLevel(4), m.MONSTER_FEEDS_PER_ROUND);
 });
+
+test('touch & move splits the alphabet into shorter rounds for new players', () => {
+  const sizes = w => plain(m.touchChunks(w)).map(c => c.length);
+  assert.deepEqual(sizes(0), [6, 7, 6, 7]);
+  assert.deepEqual(sizes(1), [13, 13]);
+  assert.deepEqual(sizes(5), [26]);
+  for (const w of [0, 1, 5]) assert.equal(plain(m.touchChunks(w)).flat().join(''), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  assert.deepEqual(plain(m.touchChunks(0))[0], ['A', 'B', 'C', 'D', 'E', 'F']);
+});
