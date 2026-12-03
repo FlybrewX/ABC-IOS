@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
@@ -11,7 +10,7 @@ import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
 import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
-import { Monster, MonsterEvent } from '../components/Monster';
+import { Monster, MonsterColor, MonsterEvent } from '../components/Monster';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { ALPHABET_DATA } from '../data/letters';
 import {
@@ -26,14 +25,16 @@ import { celebrateWin, recordLetter } from '../storage/progress';
 import { useGameSession } from '../utils/useGameSession';
 import { isPad } from '../utils/device';
 
-const PALETTES: [string, string, string][] = [
-  ['#7ED6A5', '#4FAF7E', '#D2F5E1'],
-  ['#7FB8FF', '#4E8BDB', '#D8E9FF'],
-  ['#C59BFF', '#9567DB', '#EEE1FF'],
-  ['#FF9FC0', '#DB6E95', '#FFE0EB'],
+// One monster colour per level, with the darker shade used for text that matches it.
+const PALETTES: { monster: MonsterColor; ink: string }[] = [
+  { monster: 'green', ink: '#3E9B6C' },
+  { monster: 'blue', ink: '#4E8BDB' },
+  { monster: 'purple', ink: '#8A5AD6' },
+  { monster: 'pink', ink: '#D2628C' },
 ];
+const MEADOW = require('../../assets/images/monster/monster-room.jpg');
+const COOKIE = require('../../assets/images/monster/cookie.png');
 const WORDS: Record<string, string> = Object.fromEntries(ALPHABET_DATA.map(d => [d.char, d.word]));
-const COOKIE_CHIPS = [[0.2, 0.18], [0.72, 0.22], [0.14, 0.62], [0.78, 0.68], [0.45, 0.84]];
 
 export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = ({ navigation }) => {
   const { soundEnabled, wins, ready, isFocused, introDone, playIntro } = useGameSession('monster', 'monster');
@@ -188,9 +189,8 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
   const handFrom = targetIndex >= 0 && sw > 0 ? { x: cookiePos(targetIndex).x + cookie / 2, y: cookiePos(targetIndex).y + cookie / 2 } : null;
 
   return (
-    <LinearGradient colors={['#FFF0F6', '#EAF5FF']} style={styles.container}>
-      <View style={[styles.blob, { top: -60, right: -40, backgroundColor: '#FFE3A3' }]} />
-      <View style={[styles.blob, { bottom: -90, left: -60, backgroundColor: '#D8F3E6' }]} />
+    <View style={styles.container}>
+      <Image source={MEADOW} resizeMode="cover" style={styles.fill} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
           <View style={styles.headerSide}>
@@ -207,14 +207,6 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
         <View style={styles.stage} onLayout={e => setStage({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
           {sw > 0 && round && (
             <>
-              <View style={[styles.floor, { height: sh * 0.2 }]} />
-              <View style={[styles.plate, {
-                left: areaX - plateHalfW,
-                top: areaY - (count === 3 ? cookie * 0.85 : cookie * 1.3 + gap / 2),
-                width: count === 3 ? cookie * 3.9 + gap * 2 : cookie * 2.6 + gap * 2,
-                height: count === 3 ? cookie * 1.7 : cookie * 2.6 + gap,
-              }]} />
-
               <Pressable
                 onPress={replay}
                 accessibilityRole="button"
@@ -226,7 +218,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                     <Text style={[styles.bubbleCaption, !big && styles.bubbleCaptionSmall]}>Yum! {round.target} is for</Text>
                     <View style={styles.bubbleRow}>
                       <Image source={LETTER_IMAGES[round.target]} style={{ width: big ? 50 : 32, height: big ? 50 : 32 }} resizeMode="contain" />
-                      <Text style={[styles.bubbleWord, { fontSize: big ? 30 : 20, color: palette[1] }]} numberOfLines={1} adjustsFontSizeToFit>
+                      <Text style={[styles.bubbleWord, { fontSize: big ? 30 : 20, color: palette.ink }]} numberOfLines={1} adjustsFontSizeToFit>
                         {WORDS[round.target]}
                       </Text>
                     </View>
@@ -237,8 +229,8 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                       {round.show === 'picture' ? 'Something for' : 'Feed me'}
                     </Text>
                     <View style={styles.bubbleRow}>
-                      <Text style={[styles.bubbleLetter, { fontSize: big ? 54 : 34, color: palette[1] }]}>{round.target}</Text>
-                      <Ionicons name="volume-high" size={big ? 26 : 20} color={palette[1]} />
+                      <Text style={[styles.bubbleLetter, { fontSize: big ? 54 : 34, color: palette.ink }]}>{round.target}</Text>
+                      <Ionicons name="volume-high" size={big ? 26 : 20} color={palette.ink} />
                     </View>
                   </>
                 )}
@@ -246,7 +238,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
               </Pressable>
 
               <View style={{ position: 'absolute', left: mx, top: my }} testID="monster">
-                <Monster size={monsterSize} colors={palette} fullness={fed / feedsNeeded} hungry={hungry} event={event} />
+                <Monster size={monsterSize} color={palette.monster} fullness={fed / feedsNeeded} hungry={hungry} event={event} />
               </View>
               {event?.type === 'chomp' && <Crumbs key={event.id} x={mouth.x} y={mouth.y} size={monsterSize} />}
 
@@ -280,8 +272,8 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
         </View>
       </SafeAreaView>
       <TodayLetterBadge letter={round?.target} />
-      <WinCelebration title={banner} subtitle="The monster is full!" color={palette[1]} />
-    </LinearGradient>
+      <WinCelebration title={banner} subtitle="The monster is full!" color={palette.ink} />
+    </View>
   );
 };
 
@@ -302,12 +294,11 @@ const Crumb: React.FC<{ x: number; y: number; dx: number; dy: number; dot: numbe
   return <Animated.View style={[{ position: 'absolute', left: x - dot / 2, top: y - dot / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: '#C2843A' }, style]} />;
 };
 
+// The painted cookie has a blank cream centre (62% of its width) for the letter or picture.
 const Cookie: React.FC<{ size: number; letter: string; show: MonsterRound['show'] }> = ({ size, letter, show }) => (
-  <Animated.View entering={FadeIn.duration(250)} style={[styles.cookie, { width: size, height: size, borderRadius: size / 2 }]}>
-    {COOKIE_CHIPS.map(([x, y], i) => (
-      <View key={i} style={[styles.chip, { left: size * x - size * 0.05, top: size * y - size * 0.05, width: size * 0.1, height: size * 0.1, borderRadius: size * 0.05 }]} />
-    ))}
-    <View style={[styles.cookieLabel, { width: size * 0.62, height: size * 0.62, borderRadius: size * 0.31 }]}>
+  <Animated.View entering={FadeIn.duration(250)} style={[styles.cookie, { width: size, height: size }]}>
+    <Image source={COOKIE} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+    <View style={[styles.cookieLabel, { width: size * 0.62, height: size * 0.62 }]}>
       {show === 'picture' ? (
         <Image source={LETTER_IMAGES[letter]} style={{ width: size * 0.5, height: size * 0.5 }} resizeMode="contain" />
       ) : (
@@ -318,18 +309,19 @@ const Cookie: React.FC<{ size: number; letter: string; show: MonsterRound['show'
 );
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#BFE6FF' },
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   safe: { flex: 1 },
-  blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.6 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12 },
   headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  title: { fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#4A3566' },
+  title: {
+    fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#4A3566',
+    textShadowColor: 'rgba(255,255,255,0.9)', textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8,
+  },
   levelChip: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2, borderColor: '#EADCF7' },
   levelText: { fontSize: isPad ? 16 : 12, fontWeight: '900', color: '#7A5BA8' },
   stage: { flex: 1 },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,214,150,0.35)', borderTopLeftRadius: 400, borderTopRightRadius: 400 },
-  plate: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 3, borderColor: '#F1E6F7' },
   bubble: {
     position: 'absolute', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 24, paddingVertical: 6,
     borderWidth: 3, borderColor: '#EADCF7', zIndex: 3,
@@ -345,12 +337,7 @@ const styles = StyleSheet.create({
     position: 'absolute', bottom: -10, width: 18, height: 18, backgroundColor: '#FFFFFF',
     borderRightWidth: 3, borderBottomWidth: 3, borderColor: '#EADCF7', transform: [{ rotate: '45deg' }],
   },
-  cookie: {
-    backgroundColor: '#E9B46A', borderColor: '#C2843A', borderWidth: 3, borderBottomWidth: 7,
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#7A4A10', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 5, elevation: 5,
-  },
-  chip: { position: 'absolute', backgroundColor: '#6B3E1E' },
-  cookieLabel: { backgroundColor: '#FFFDF6', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#F3D9AE' },
+  cookie: { alignItems: 'center', justifyContent: 'center' },
+  cookieLabel: { alignItems: 'center', justifyContent: 'center' },
   cookieLetter: { fontWeight: '900', color: '#4A3566' },
 });

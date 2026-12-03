@@ -10,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { ICONS } from '../data/iconImages';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
@@ -595,7 +596,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
 
               {tutorialLine ? (
                 <Animated.View pointerEvents="none" style={[styles.tutorialHand, handStyle]}>
-                  <Text style={styles.tutorialHandText}>👆</Text>
+                  <Image source={ICONS.guideHand} style={styles.tutorialHandText} resizeMode="contain" accessible={false} />
                 </Animated.View>
               ) : null}
 
@@ -1057,9 +1058,7 @@ const styles = StyleSheet.create({
     zIndex: 11,
     elevation: 11,
   },
-  tutorialHandText: {
-    fontSize: 32,
-  },
+  tutorialHandText: { width: 44, height: 44 },
   winOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255,255,255,0.95)',

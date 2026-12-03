@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { PET_IMAGES } from '../data/iconImages';
 import { STICKER_BOOK_BACKGROUND, STICKER_IMAGES, STICKER_SLOT_IMAGE } from '../data/stickerImages';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getStickerBookLayout } from '../utils/stickerBookLayout';
@@ -54,7 +55,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
             My Sticker Book
           </Text>
           <Text style={[styles.count, small && styles.countSmall]}>{earnedCount} / {STICKERS.length} stickers</Text>
-          <Pet emoji={stage.emoji} size={Math.min(page.height * 0.3, 90)} />
+          <Pet image={PET_IMAGES[stage.level]} size={Math.min(page.height * 0.3, 90)} />
           <Text style={[styles.petName, small && styles.petNameSmall]} numberOfLines={1} adjustsFontSizeToFit>
             {progress.childName ? `${titleCase(progress.childName)}'s ${stage.name}` : stage.name}
           </Text>
@@ -116,13 +117,13 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
 
 const titleCase = (name: string) => name.charAt(0) + name.slice(1).toLowerCase();
 
-const Pet: React.FC<{ emoji: string; size: number }> = ({ emoji, size }) => {
+const Pet: React.FC<{ image: ImageSourcePropType; size: number }> = ({ image, size }) => {
   const bob = useSharedValue(0);
   useEffect(() => {
     bob.value = withRepeat(withSequence(withTiming(-8, { duration: 700 }), withTiming(0, { duration: 700 })), -1);
   }, [bob]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }] }));
-  return <Animated.Text style={[{ fontSize: size, lineHeight: size * 1.2 }, style]} accessibilityLabel="Your pet">{emoji}</Animated.Text>;
+  return <Animated.Image source={image} style={[{ width: size * 1.2, height: size * 1.2 }, style]} resizeMode="contain" accessibilityLabel="Your pet" />;
 };
 
 const Bouncy: React.FC<{ active: boolean; children: React.ReactNode }> = ({ active, children }) => {

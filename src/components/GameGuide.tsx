@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, ViewStyle, StyleProp } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, ViewStyle, StyleProp } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { isPad } from '../utils/device';
+import { ICONS } from '../data/iconImages';
 
 type Point = { x: number; y: number };
 
@@ -50,20 +51,22 @@ export const GuideHand: React.FC<{ from: Point | null | undefined; to?: Point | 
     }
   }, [fade, from?.x, from?.y, isDrag, press, t, to?.x, to?.y, visible]);
 
+  // The hand art is slim, so draw it a bit larger than the old emoji to read as well.
+  const art = size * 1.35;
   const style = useAnimatedStyle(() => {
     const x = from ? from.x + ((to ? to.x : from.x) - from.x) * t.value : 0;
     const y = from ? from.y + ((to ? to.y : from.y) - from.y) * t.value : 0;
     return {
       opacity: fade.value,
-      // The fingertip sits on the point.
-      transform: [{ translateX: x - size * 0.38 }, { translateY: y - size * 0.06 }, { scale: press.value }],
+      // The fingertip (top centre of the art) sits on the point.
+      transform: [{ translateX: x - art * 0.5 }, { translateY: y - art * 0.02 }, { scale: press.value }],
     };
   });
 
   if (!from) return null;
   return (
-    <Animated.View pointerEvents="none" style={[styles.hand, { width: size, height: size }, style]}>
-      <Text style={{ fontSize: size * 0.82, lineHeight: size }}>👆</Text>
+    <Animated.View pointerEvents="none" style={[styles.hand, { width: art, height: art }, style]}>
+      <Image source={ICONS.guideHand} style={{ width: art, height: art }} resizeMode="contain" accessible={false} />
     </Animated.View>
   );
 };

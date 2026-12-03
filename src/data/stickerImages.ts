@@ -15,6 +15,9 @@ export const STICKER_IMAGES: Record<string, ImageSourcePropType> = {
   crown: require('../../assets/images/stickers/sticker-crown.png'),
   rocket: require('../../assets/images/stickers/sticker-rocket.png'),
   heart: require('../../assets/images/stickers/sticker-heart.png'),
+  cookie: require('../../assets/images/stickers/sticker-cookie.png'),
+  cards: require('../../assets/images/stickers/sticker-cards.png'),
+  train: require('../../assets/images/stickers/sticker-train.png'),
 };
 
 export const STICKER_SLOT_IMAGE: ImageSourcePropType = require('../../assets/images/stickers/sticker-slot.png');

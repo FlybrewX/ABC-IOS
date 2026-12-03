@@ -14,6 +14,7 @@ import {
   Linking,
   useWindowDimensions,
 } from 'react-native';
+import { ICONS } from '../data/iconImages';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -1010,7 +1011,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
                   </Animated.View>
                 )}
                 <Text style={styles.playAgainLabel}>PLAY AGAIN</Text>
-                <Text style={styles.trophy}>🏆✨🌈</Text>
+                <Image source={ICONS.winTrophy} style={styles.trophy} resizeMode="contain" accessible={false} />
                 <Text style={styles.winText}>🌟 AMAZING JOB! 🌟</Text>
                 <Text style={styles.winSubText}>
                   {winPhrase}
@@ -1080,7 +1081,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
             animatedFingerStyle,
           ]}
         >
-          <Text style={styles.fingerEmoji}>👆</Text>
+          <Image source={ICONS.guideHand} style={styles.fingerEmoji} resizeMode="contain" accessible={false} />
         </Animated.View>
       )}
       <WinCelebration title={chunkBanner} subtitle="More letters are coming!" color="#FF6B6B" />
@@ -1297,7 +1298,8 @@ const styles = StyleSheet.create({
     marginTop: isPad ? spacing.md : spacing.sm,
   },
   trophy: {
-    fontSize: isPad ? 100 : 42,
+    width: isPad ? 120 : 56,
+    height: isPad ? 120 : 56,
     marginBottom: isPad ? 10 : 5,
   },
   confetti: {
@@ -1320,12 +1322,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 500,
   },
-  fingerEmoji: {
-    fontSize: isPad ? 64 : 48,
-    textShadowColor: 'rgba(0,0,0,0.3)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
+  fingerEmoji: { width: isPad ? 80 : 60, height: isPad ? 80 : 60 },
   lobbyButton: {
     position: 'absolute',
     top: isPad ? spacing.xl : spacing.md,

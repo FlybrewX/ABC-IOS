@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   FadeOut,
@@ -12,6 +12,7 @@ import Animated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { isPad } from '../utils/device';
+import { ICONS } from '../data/iconImages';
 
 const COLORS = ['#FF6B7F', '#4FA8FF', '#FFC93D', '#3FCB8E', '#A07CFF', '#FF8A4C', '#FF9FC0'];
 const PIECES = 34;
@@ -34,7 +35,7 @@ export const WinCelebration: React.FC<Props> = ({ title, subtitle, color = '#6A5
       <Confetti />
       <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut} style={styles.center}>
         <View style={styles.card}>
-          <Text style={styles.stars}>⭐ ⭐ ⭐</Text>
+          <Image source={ICONS.winStars} style={styles.stars} resizeMode="contain" accessible={false} />
           <Text style={[styles.title, { color }]} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
@@ -95,7 +96,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: isPad ? 44 : 28, paddingVertical: isPad ? 16 : 10, maxWidth: '80%',
     shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.18, shadowRadius: 14, elevation: 14,
   },
-  stars: { fontSize: isPad ? 34 : 24 },
+  // The art is a wide strip in the middle of a square: crop the empty top and bottom.
+  stars: { width: isPad ? 150 : 110, height: isPad ? 150 : 110, marginVertical: isPad ? -48 : -35 },
   title: { fontSize: isPad ? 60 : 40, fontWeight: '900' },
   subtitle: { fontSize: isPad ? 22 : 16, fontWeight: '800', color: '#7A6A8C', marginTop: 2 },
   piece: { position: 'absolute', top: 0, left: 0 },

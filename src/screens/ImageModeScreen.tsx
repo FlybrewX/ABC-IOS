@@ -8,6 +8,7 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
+import { ICONS } from '../data/iconImages';
 import Svg, { Line, Circle } from 'react-native-svg';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -636,7 +637,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
                       animatedFingerStyle,
                     ]}
                   >
-                    <Text style={styles.fingerEmoji}>👆</Text>
+                    <Image source={ICONS.guideHand} style={styles.fingerEmoji} resizeMode="contain" accessible={false} />
                   </Animated.View>
                 );
               })()}
@@ -917,12 +918,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 50,
   },
-  fingerEmoji: {
-    fontSize: isPad ? 64 : 48,
-    textShadowColor: 'rgba(0,0,0,0.25)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
-  },
+  fingerEmoji: { width: isPad ? 80 : 60, height: isPad ? 80 : 60 },
   lettersRowCompact: {
     paddingHorizontal: spacing.md,
   },

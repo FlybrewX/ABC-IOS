@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { PET_IMAGES } from '../data/iconImages';
 import { Ionicons } from '@expo/vector-icons';
 import { ACTIVITY_NAMES } from '../config/access';
 import {
@@ -46,7 +47,7 @@ export const ParentReport: React.FC<{ progress: Progress; childName?: string }> 
         <Tile icon="calendar-outline" value={`${daysThisWeek} / 7`} label="days this week" />
         <Tile icon="flame-outline" value={String(streak)} label={streak === 1 ? 'day in a row' : 'days in a row'} />
         <Tile icon="star-outline" value={`${stickers} / ${STICKERS.length}`} label="stickers" />
-        <Tile icon="heart-outline" value={petStageFor(progress).emoji} label={petStageFor(progress).name} />
+        <Tile icon="heart-outline" value={petStageFor(progress).emoji} image={PET_IMAGES[petStageFor(progress).level]} label={petStageFor(progress).name} />
       </View>
 
       <Section icon="text-outline" title="Letters">
@@ -116,10 +117,12 @@ export const ParentReport: React.FC<{ progress: Progress; childName?: string }> 
   );
 };
 
-const Tile: React.FC<{ icon: keyof typeof Ionicons.glyphMap; value: string; label: string }> = ({ icon, value, label }) => (
+const Tile: React.FC<{ icon: keyof typeof Ionicons.glyphMap; value: string; image?: ImageSourcePropType; label: string }> = ({ icon, value, image, label }) => (
   <View style={styles.tile}>
     <Ionicons name={icon} size={20} color={colors.primary} />
-    <Text style={styles.tileValue}>{value}</Text>
+    {image
+      ? <Image source={image} style={styles.tileImage} resizeMode="contain" accessibilityLabel={label} />
+      : <Text style={styles.tileValue}>{value}</Text>}
     <Text style={styles.tileLabel} numberOfLines={1}>{label}</Text>
   </View>
 );
@@ -148,6 +151,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEE7DD',
   },
   tileValue: { fontSize: 22, fontWeight: '900', color: colors.text, marginTop: 4 },
+  tileImage: { width: 34, height: 34, marginTop: 2 },
   tileLabel: { fontSize: 12, fontWeight: '700', color: colors.textLight },
   section: {
     backgroundColor: '#FFFFFF', borderRadius: 20, padding: spacing.lg, marginBottom: spacing.md,

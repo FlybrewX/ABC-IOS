@@ -36,6 +36,7 @@ import { useParentalGate } from '../components/ParentalGate';
 import { loadProgress } from '../storage/progress';
 import { DAILY_GOAL, EMPTY_PROGRESS, letterOfTheDay, petStageFor, playStreak, Progress, todayWinCount } from '../data/rewards';
 import { STICKER_IMAGES } from '../data/stickerImages';
+import { ICONS, PET_IMAGES } from '../data/iconImages';
 import { hasFullAccess, PAID_UNLOCK_ENABLED, TOTAL_ACTIVITIES } from '../config/access';
 import { NavigationProp } from '../navigation/types';
 
@@ -377,7 +378,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             accessibilityRole="button" accessibilityLabel="Sticker book and pet" testID="home-stickers"
           >
             <Image source={STICKER_IMAGES.star} style={styles.stickerBookIcon} resizeMode="contain" accessible={false} />
-            <Text style={styles.petBadge} accessible={false}>{petStageFor(progress).emoji}</Text>
+            <Image source={PET_IMAGES[petStageFor(progress).level]} style={styles.petBadge} resizeMode="contain" accessible={false} />
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.letterOfDay, compactLandscape && styles.letterOfDayLandscape]}
@@ -395,7 +396,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onPress={toggleMusic}
             accessibilityRole="button" accessibilityLabel={bgMusicEnabled ? 'Music On. Turn music off' : 'Music Off. Turn music on'} testID="home-music"
           >
-            <Text style={styles.settingsIconText}>{bgMusicEnabled ? '🔊' : '🔇'}</Text>
+            <Image source={bgMusicEnabled ? ICONS.musicOn : ICONS.musicOff} style={styles.settingsIcon} resizeMode="contain" accessible={false} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -403,7 +404,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onPress={handleProgressPress}
             accessibilityRole="button" accessibilityLabel="Your child's progress, for grown-ups" testID="home-progress"
           >
-            <Text style={styles.settingsIconText}>📊</Text>
+            <Image source={ICONS.progress} style={styles.settingsIcon} resizeMode="contain" accessible={false} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -411,7 +412,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onPress={handleSettingsPress}
             accessibilityRole="button" accessibilityLabel="Parent settings" testID="home-settings"
           >
-            <Text style={styles.settingsIconText}>⚙️</Text>
+            <Image source={ICONS.settings} style={styles.settingsIcon} resizeMode="contain" accessible={false} />
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -436,10 +437,15 @@ const DailyGoal: React.FC<{ progress: Progress; compact: boolean; onPress: () =>
       <Text style={styles.letterOfDayLabel}>{done >= DAILY_GOAL ? 'DONE!' : 'GOAL'}</Text>
       <View style={styles.dailyStars}>
         {Array.from({ length: DAILY_GOAL }, (_, i) => (
-          <Text key={i} style={[styles.dailyStar, i >= done && styles.dailyStarEmpty]}>{i < done ? '⭐' : '☆'}</Text>
+          <Image key={i} source={i < done ? ICONS.goalStarOn : ICONS.goalStarOff} style={styles.dailyStar} resizeMode="contain" accessible={false} />
         ))}
       </View>
-      {streak > 1 && <Text style={styles.dailyStreak}>🔥 {streak}</Text>}
+      {streak > 1 && (
+        <View style={styles.dailyStreakRow}>
+          <Image source={ICONS.streakFlame} style={styles.dailyFlame} resizeMode="contain" accessible={false} />
+          <Text style={styles.dailyStreak}>{streak}</Text>
+        </View>
+      )}
     </TouchableOpacity>
   );
 };
@@ -451,8 +457,9 @@ const styles = StyleSheet.create({
   },
   dailyGoalCompact: { paddingHorizontal: 8, paddingVertical: 2 },
   dailyStars: { flexDirection: 'row', gap: 1 },
-  dailyStar: { fontSize: 16, color: '#F2B705' },
-  dailyStarEmpty: { color: '#D9C48A', fontWeight: '900' },
+  dailyStar: { width: 18, height: 18 },
+  dailyStreakRow: { flexDirection: 'row', alignItems: 'center' },
+  dailyFlame: { width: 15, height: 15 },
   dailyStreak: { fontSize: 12, fontWeight: '900', color: '#E06A2B' },
   container: {
     flex: 1,
@@ -593,7 +600,7 @@ const styles = StyleSheet.create({
     maxWidth: isPad ? 300 : 220,
   },
   stickerBookIcon: { width: '72%', height: '72%' },
-  petBadge: { position: 'absolute', right: -6, bottom: -6, fontSize: 20 },
+  petBadge: { position: 'absolute', right: -8, bottom: -8, width: 26, height: 26 },
   topLeftContainer: { position: 'absolute', flexDirection: 'row', alignItems: 'center', zIndex: 100 },
   topButtonsContainer: {
     position: 'absolute',
@@ -614,9 +621,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.6)',
     marginLeft: 8,
   },
-  settingsIconText: {
-    fontSize: isPad ? 28 : 22,
-  },
+  settingsIcon: { width: isPad ? 38 : 28, height: isPad ? 38 : 28 },
   singAlongWrapper: {
     alignItems: 'center',
     width: '100%',

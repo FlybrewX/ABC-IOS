@@ -3,11 +3,13 @@ import {
   View,
   Text,
   StyleSheet,
+  Image,
   ImageBackground,
   useWindowDimensions,
   TouchableOpacity,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { ICONS } from '../data/iconImages';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -405,7 +407,10 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               activeOpacity={0.7}
             >
               <Text style={[styles.targetLabel, isCompactLandscape && styles.targetLabelCompact]}>Listen and pop:</Text>
-              <Text style={[styles.targetLetter, isCompactLandscape && styles.targetLetterCompact]}>{misses >= 2 ? `🔊 ${targetLetter}` : '🔊'}</Text>
+              <View style={styles.targetRow}>
+                <Image source={ICONS.sound} style={isCompactLandscape ? styles.targetSoundCompact : styles.targetSound} resizeMode="contain" accessible={false} />
+                {misses >= 2 && <Text style={[styles.targetLetter, isCompactLandscape && styles.targetLetterCompact]}>{targetLetter}</Text>}
+              </View>
             </TouchableOpacity>
             <ScoreBadge value={score} total={WIN_TARGET} compact={isCompactLandscape} label="bubbles popped" />
           </View>
@@ -594,7 +599,7 @@ const WrongBoomItem = ({ boom }: WrongBoomItemProps) => {
         },
       ]}
     >
-      <Text style={styles.wrongBoomText}>💨</Text>
+      <Image source={ICONS.bubbleMissPuff} style={styles.wrongBoomImage} resizeMode="contain" accessible={false} />
     </Animated.View>
   );
 };
@@ -671,6 +676,9 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 32,
   },
+  targetRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  targetSound: { width: isPad ? 48 : 40, height: isPad ? 48 : 40 },
+  targetSoundCompact: { width: 32, height: 32 },
   scoreBadge: {
     backgroundColor: colors.accent,
     paddingHorizontal: spacing.md,
@@ -707,9 +715,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'rgba(255, 99, 72, 0.75)',
   },
-  wrongBoomText: {
-    fontSize: isPad ? 42 : 28,
-  },
+  wrongBoomImage: { width: '70%', height: '70%' },
   bubble: {
     backgroundColor: 'rgba(135, 206, 250, 0.45)', // Semi-transparent soap bubble
     borderWidth: 3,

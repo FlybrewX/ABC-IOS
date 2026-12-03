@@ -7,6 +7,7 @@ import {
   Image,
   useWindowDimensions,
 } from 'react-native';
+import { ICONS } from '../data/iconImages';
 import { useIsFocused } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -779,15 +780,17 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
                 </Svg>
 
                 {showTraceHand && guideTip && (
-                  <Text
+                  <Image
+                    source={ICONS.guideHand}
+                    resizeMode="contain"
+                    accessible={false}
                     pointerEvents="none"
                     style={[styles.traceHand, {
-                      left: guideTip.x - traceHandSize * 0.38, top: guideTip.y - traceHandSize * 0.06,
-                      width: traceHandSize, fontSize: traceHandSize * 0.82, lineHeight: traceHandSize,
+                      // the fingertip is at the top centre of the art
+                      left: guideTip.x - traceHandSize * 0.675, top: guideTip.y - traceHandSize * 0.027,
+                      width: traceHandSize * 1.35, height: traceHandSize * 1.35,
                     }]}
-                  >
-                    👆
-                  </Text>
+                  />
                 )}
 
                 {showSuccess && (
@@ -863,7 +866,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 
 const styles = StyleSheet.create({
   headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  traceHand: { position: 'absolute', textAlign: 'center' },
+  traceHand: { position: 'absolute' },
   container: {
     flex: 1,
   },

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, ImageSourcePropType, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { STICKER_IMAGES } from '../data/stickerImages';
+import { ICONS, PARADE_IMAGES, PET_IMAGES } from '../data/iconImages';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   Easing,
@@ -22,7 +23,6 @@ import type { WinResult } from '../data/rewards';
 
 type Card = { key: number; emoji: string; image?: ImageSourcePropType; title: string; subtitle: string };
 
-const PARADE = ['🦁', '🐘', '🦒', '🐼', '🐸', '🦊', '🐧', '🐢'];
 const START_DELAY = 1200; // let the game's own win animation begin first
 const CARD_TIME = 3200;
 
@@ -47,12 +47,13 @@ export const RewardOverlay: React.FC = () => {
           ? [{
               key: ++counter.current,
               emoji: result.petGrewTo.emoji,
+              image: PET_IMAGES[result.petGrewTo.level],
               title: result.petGrewTo.level === 1 ? 'Your egg hatched!' : 'Your pet grew!',
               subtitle: `Now a ${result.petGrewTo.name}`,
             }]
           : []),
         ...(result.dailyGoalReached
-          ? [{ key: ++counter.current, emoji: '🌟', title: 'Daily goal done!', subtitle: '3 games today. Come back tomorrow!' }]
+          ? [{ key: ++counter.current, emoji: '🌟', image: ICONS.dailyGoal, title: 'Daily goal done!', subtitle: '3 games today. Come back tomorrow!' }]
           : []),
       ];
       next.forEach((card, index) => {
@@ -112,9 +113,9 @@ const RewardCard: React.FC<{ card: Card }> = ({ card }) => {
 
 const Parade: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { width } = useWindowDimensions();
-  const x = useSharedValue(-PARADE.length * 64);
+  const x = useSharedValue(-6 * 72);
   const hop = useSharedValue(0);
-  const [animals] = useState(() => [...PARADE].sort(() => Math.random() - 0.5).slice(0, 6));
+  const [animals] = useState(() => [...PARADE_IMAGES].sort(() => Math.random() - 0.5).slice(0, 6));
 
   useEffect(() => {
     x.value = withTiming(width + 40, { duration: 4200, easing: Easing.linear });
@@ -129,7 +130,7 @@ const Parade: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   return (
     <Animated.View style={[styles.parade, rowStyle]}>
       {animals.map((animal, index) => (
-        <Animated.Text key={animal} style={[styles.paradeAnimal, index % 2 === 0 && hopStyle]}>{animal}</Animated.Text>
+        <Animated.Image key={animal.id} source={animal.image} style={[styles.paradeAnimal, index % 2 === 0 && hopStyle]} resizeMode="contain" />
       ))}
     </Animated.View>
   );
@@ -160,5 +161,5 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 22, fontWeight: '900', color: '#59417C' },
   cardSubtitle: { fontSize: 14, fontWeight: '600', color: '#7F8C8D' },
   parade: { position: 'absolute', bottom: 12, left: 0, flexDirection: 'row', gap: 8 },
-  paradeAnimal: { fontSize: 52 },
+  paradeAnimal: { width: 64, height: 64 },
 });
