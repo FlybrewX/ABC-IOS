@@ -1,6 +1,6 @@
-const CORRECT_ANSWER_HOLD_MS = 3000;
+const CORRECT_ANSWER_HOLD_MS = 2000;
 
-/** Enjoy the outfit for at least three seconds and let the spoken praise finish. */
+/** Enjoy the outfit for at least two seconds and let the spoken praise finish. */
 export const startDressUpCelebration = (
   playPraise: (onFinished: () => void) => void,
   onReady: () => void,

@@ -141,7 +141,7 @@ export const createBingoAudio = () => {
     playLetter: (letter: string, enabled: boolean) =>
       play(getSoundFile(letter), `Find the letter ${letter === 'Z' ? 'zee' : letter}.`, enabled),
     playFeedback: (kind: 'correct' | 'wrong' | 'sparkle', enabled: boolean) =>
-      play(kind === 'correct' ? CORRECT_FEEDBACK : getSoundFile(kind), null, enabled, kind === 'correct' ? 0.25 : 1),
+      play(kind === 'correct' ? CORRECT_FEEDBACK : getSoundFile(kind), null, enabled, kind === 'correct' ? 0.6 : 1),
     playCelebration: (phrase: BingoCelebrationId, enabled: boolean) =>
       play(CELEBRATIONS[phrase], null, enabled),
     playBingoWin: (enabled: boolean) => play(BINGO_WIN, null, enabled),

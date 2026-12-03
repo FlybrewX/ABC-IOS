@@ -36,6 +36,10 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
   const roundRef = useRef<BingoRound | null>(null);
   const [selected, setSelected] = useState(0);
   const [wrongIndex, setWrongIndex] = useState<number | null>(null);
+  const [hintIndex, setHintIndex] = useState<number | null>(null);
+  const missesThisCall = useRef(0);
+  // A new call (or a new board) clears the hint.
+  useEffect(() => { missesThisCall.current = 0; setHintIndex(null); }, [round?.callIndex, round?.cells]);
   const [audioUnavailable, setAudioUnavailable] = useState(false);
   const [celebrationReady, setCelebrationReady] = useState(false);
   const [winningLineVisible, setWinningLineVisible] = useState(false);
@@ -196,12 +200,21 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
     cancelAudio();
     if (next === current) {
       setWrongIndex(index);
+      // After two misses on the same call, make the right square glow as a hint.
+      missesThisCall.current += 1;
+      if (missesThisCall.current >= 2) {
+        const called = current.callQueue[current.callIndex];
+        const target = current.cells.findIndex(c => c.letter === called && !c.marked);
+        if (target >= 0) setHintIndex(target);
+      }
       const request = promptVersion.current;
       void audio.playFeedback('wrong', soundEnabled).then(() => {
         if (request === promptVersion.current && roundRef.current === current) void announceCurrent();
       });
     } else {
       setWrongIndex(null);
+      missesThisCall.current = 0;
+      setHintIndex(null);
       recordLetter(cell.letter);
       if (next.phase === 'won') {
         celebrateWin('bingo');
@@ -378,7 +391,7 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
                         {round.cells.slice(row * round.size, (row + 1) * round.size).map((cell, col) => {
                           const index = row * round.size + col;
                           return <BingoCell key={cell.letter} cell={cell} index={index} width={cellWidth} height={cellHeight} selected={index === selected}
-                            wrong={index === wrongIndex} winning={winningCells.has(index)} disabled={disabled}
+                            wrong={index === wrongIndex} winning={winningCells.has(index) || index === hintIndex} disabled={disabled}
                             onPress={() => choose(index)} onFocus={() => { focusedCell.current = index; setSelected(index); }} />;
                         })}
                       </View>

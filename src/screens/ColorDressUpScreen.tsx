@@ -8,7 +8,7 @@ import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, w
 import { DressUpCharacter, DressUpItemArt } from '../components/DressUpArt';
 import { DressUpSetup } from '../components/DressUpSetup';
 import { createDressUpRounds, getDressUpItems, DressUpCharacterId, DressUpColor, DressUpItem, DressUpOutfit } from '../data/dressUpColors';
-import { playBackgroundMusic, playFeedbackSound, stopAlphabetSong, stopSound } from '../audio/audio';
+import { playBackgroundMusic, playFeedbackSound, playSparkleSound, stopAlphabetSong, stopSound } from '../audio/audio';
 import { getDressUpPraise, playDressUpCompletion, playDressUpPraise, playDressUpPrompt, playDressUpSelection, stopDressUpPrompt } from '../audio/dressUpVoice';
 import { AppSettings, loadSettings } from '../storage/settings';
 import { BaseScreenProps } from '../navigation/types';
@@ -150,6 +150,8 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
   const [stageHeight, setStageHeight] = useState(0);
   const characterRef = useRef<React.ComponentRef<typeof View>>(null);
   const locked = useRef(false);
+  const retryPrompt = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (retryPrompt.current) clearTimeout(retryPrompt.current); }, []);
   const promptRequest = useRef(0);
   const bounce = useSharedValue(1);
   const roundVisibility = useSharedValue(1);
@@ -276,15 +278,19 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
     if (color.id !== round.target.id) {
       setWrongColor(color.id);
       void playFeedbackSound('wrong', soundEnabled);
-      void playPrompt();
+      // Let the "wrong" sound finish before asking again, so the two don't talk over each other.
+      if (retryPrompt.current) clearTimeout(retryPrompt.current);
+      retryPrompt.current = setTimeout(() => { void playPrompt(); }, 600);
       return;
     }
+    if (retryPrompt.current) clearTimeout(retryPrompt.current);
     locked.current = true;
     promptRequest.current += 1;
     stopDressUpPrompt();
     setWrongColor(null);
     setPhase('dressed');
-    bounce.value = withSequence(withTiming(1.055, { duration: 160 }), withSpring(1, { damping: 10 }));
+    bounce.value = withSequence(withTiming(1.08, { duration: 160 }), withTiming(0.97, { duration: 120 }), withSpring(1, { damping: 8 }));
+    playSparkleSound(soundEnabled);
   }, [bounce, foreground, isFocused, phase, round.target.id, settings, soundEnabled, playPrompt]);
 
   const handleDrop = useCallback((color: DressUpColor, x: number, y: number) => {
@@ -292,9 +298,12 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
     characterRef.current?.measureInWindow((left, top, targetWidth, targetHeight) => {
       if (targetWidth > 0 && targetHeight > 0 && x >= left - 16 && x <= left + targetWidth + 16 && y >= top - 16 && y <= top + targetHeight + 16) {
         chooseClothing(color);
+      } else if (phase === 'choosing') {
+        // Missed the friend: remind the child what we're looking for.
+        void playPrompt();
       }
     });
-  }, [chooseClothing]);
+  }, [chooseClothing, phase, playPrompt]);
 
   const handleDragStart = useCallback(() => {
     setDragging(true);

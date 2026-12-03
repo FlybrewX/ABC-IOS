@@ -474,7 +474,10 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     const safePos = getSafeFallPosition(otherLetters, absX, absY, COLLISION_THRESHOLD);
 
     if (!isWinSongActive) {
+      // Name the letter the child is holding, so a miss still teaches something.
       playLetterSound('wrong', settings.soundEnabled);
+      clearVoiceTimers();
+      voiceTimers.current.push(setTimeout(() => playLetterSound(letterItem.letter, settings.soundEnabled), 450));
     }
 
     setUnplacedLetters(prev => prev.map(item => 
@@ -508,21 +511,24 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     }
   }, [unplacedLetters, placedLetters, settings.soundEnabled, settings.difficulty]);
 
+  const voiceTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearVoiceTimers = () => {
+    voiceTimers.current.forEach(clearTimeout);
+    voiceTimers.current = [];
+  };
+
   const completeLetter = (letterItem: LetterItem) => {
     const { letter } = letterItem;
     recordLetter(letter);
     
     setUnplacedLetters(prev => prev.filter(item => item.id !== letterItem.id));
     
-    // Play correct ding first, then the letter sound, then the word sound
-    playLetterSound('correct', settings.soundEnabled).then(() => {
-      setTimeout(() => {
-        playLetterSound(letter, settings.soundEnabled);
-        setTimeout(() => {
-          playWordSound(letter, settings.soundEnabled);
-        }, 1200);
-      }, 500);
-    });
+    // Ding, then the letter, then the word. A new placement cancels the previous letter's voice,
+    // so two quick placements never end with the old word over the new letter.
+    clearVoiceTimers();
+    playLetterSound('correct', settings.soundEnabled);
+    voiceTimers.current.push(setTimeout(() => playLetterSound(letter, settings.soundEnabled), 450));
+    voiceTimers.current.push(setTimeout(() => playWordSound(letter, settings.soundEnabled), 1500));
     
     const nextIdx = ALPHABET.indexOf(letter) + 1;
     if (nextIdx < ALPHABET.length) {

@@ -30,7 +30,11 @@ import {
   playScreenIntro,
   stopAlphabetSong,
   stopSound,
+  playWordSound,
+  playSparkleSound,
 } from '../audio/audio';
+import * as Haptics from 'expo-haptics';
+import { Confetti } from '../components/WinCelebration';
 import { loadSettings, AppSettings } from '../storage/settings';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
@@ -292,6 +296,8 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   const initialLetters = useRef(getRandomGameLetters(TODDLER_WIN_TARGET));
   const [gameLetters, setGameLetters] = useState<string[]>(initialLetters.current);
   const [guideProgress, setGuideProgress] = useState(0);
+  const [retryHint, setRetryHint] = useState(false);
+  const [playAgainReady, setPlayAgainReady] = useState(false);
   const [currentStrokeIndex, setCurrentStrokeIndex] = useState(0);
   const [userPaths, setUserPaths] = useState<string[]>([]);
   const [currentPath, setCurrentPath] = useState<Point[]>([]);
@@ -406,6 +412,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
     setUserPaths([]);
     setCurrentPath([]);
     setCompletedStrokes(new Array(currentGuide.length).fill(false));
+    setRetryHint(false);
     setShowSuccess(false);
     successScale.value = 0;
   }, [letterIndex]);
@@ -489,6 +496,10 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
         recordLetter(currentLetter);
         setShowSuccess(true);
         successScale.value = withSpring(1, { damping: 8 });
+        // Name the letter the child just wrote, then its word ("B ... Ball!").
+        setTimeout(() => playLetterSound(currentLetter, soundEnabled), 450);
+        setTimeout(() => playWordSound(currentLetter, soundEnabled), 1250);
+        setTimeout(() => playSparkleSound(soundEnabled), 300);
 
         setTimeout(() => {
           if (letterIndex + 1 >= gameLetters.length) {
@@ -498,10 +509,15 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
             setScore(s => s + 1);
             setLetterIndex(i => i + 1);
           }
-        }, 1200);
+        }, 2300);
       } else {
         setCurrentStrokeIndex(nextStroke);
       }
+    } else if (points.length > 4) {
+      // Not quite: a little buzz, and the guide arrow starts again from the beginning to show the way.
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+      setGuideProgress(0);
+      setRetryHint(true);
     }
     setCurrentPath([]);
   }, [currentStrokeIndex, currentGuide, checkStrokeAccuracy, soundEnabled, letterIndex, gameLetters.length]);
@@ -555,7 +571,8 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
       true
     );
 
-    playAlphabetSong(soundEnabled, () => {});
+    playAlphabetSong(soundEnabled, () => setPlayAgainReady(true));
+    winTimeouts.current.push(setTimeout(() => setPlayAgainReady(true), 3000));
 
     const letterTimings: { [key: string]: number } = {
       'A': 500, 'B': 1200, 'C': 1900, 'D': 2600, 'E': 3300, 'F': 4000, 'G': 4700,
@@ -573,6 +590,8 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   }, [soundEnabled]);
 
   const handleRestart = () => {
+    stopAlphabetSong();
+    setPlayAgainReady(false);
     setIsWinning(false);
     setScore(0);
     setGameLetters(childName.current ? lettersWithName(childName.current, winTarget) : getRandomGameLetters(winTarget));
@@ -618,7 +637,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
           <View style={[styles.mainContent, isCompactLandscape && styles.mainContentCompact]}>
             <View style={[styles.instructionContainer, isCompactLandscape && styles.instructionContainerCompact]}>
               <Text style={[styles.instruction, isCompactLandscape && styles.instructionCompact]}>
-                Follow the yellow line
+                {retryHint ? 'Try again! Start at the dot ✨' : 'Follow the yellow line'}
               </Text>
               {currentGuide.length > 1 ? (
                 <View style={styles.strokePips} accessibilityLabel={`Line ${currentStrokeIndex + 1} of ${currentGuide.length}`}>
@@ -786,6 +805,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
               size="small"
               style={styles.lobbyButton}
             />
+            <Confetti />
             <Text style={styles.winTitle}>Amazing Tracing! ✏️</Text>
             <View style={styles.winGrid}>
               {ALPHABET_DATA.map(data => (
@@ -801,7 +821,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
                 </Animated.View>
               ))}
             </View>
-            {highlightedWinLetter === 'Z' && (
+            {playAgainReady && (
               <PrimaryButton
                 label="Play Again"
                 onPress={handleRestart}

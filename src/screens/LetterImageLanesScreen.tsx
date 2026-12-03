@@ -69,6 +69,7 @@ const getWordForLetter = (letter: string) =>
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { Confetti } from '../components/WinCelebration';
 
 export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'>> = ({ navigation, route }) => {
   const isFocused = useIsFocused();
@@ -353,6 +354,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
     if (nextScore >= WIN_TARGET) {
       setGameComplete(true);
       celebrateWin('lanes');
+      playSparkleSound(soundEnabled);
       setSelectedLetter(null);
       return;
     }
@@ -361,7 +363,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
     nextRoundTimeout.current = setTimeout(() => {
       buildRound();
     }, 1000);
-  }, [buildRound, clearTimeoutRef, score]);
+  }, [buildRound, clearTimeoutRef, score, soundEnabled]);
 
   const handleLetterPress = useCallback((letter: string) => {
     if (gameComplete || matchedLetters.includes(letter) || celebratingLetter) return;
@@ -388,10 +390,9 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
       setWrongLetterCard(null);
       playLetterSound('correct', soundEnabled);
 
-      setTimeout(() => {
-        playSparkleSound(soundEnabled);
-        playWordSound(imageLetter, soundEnabled);
-      }, 120);
+      playSparkleSound(soundEnabled);
+      clearTimeoutRef(promptWordTimeout);
+      promptWordTimeout.current = setTimeout(() => playWordSound(imageLetter, soundEnabled), 450);
 
       setMatchedLetters(prev => {
         const next = [...prev, imageLetter];
@@ -465,6 +466,13 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
     lineActive.value = false;
   }, [selectedLetter, findImageAt, handleImagePress, lineActive]);
 
+  const handleGestureCancel = useCallback((x: number, y: number) => {
+    setIsDragging(false);
+    lineActive.value = false;
+    const imageLetter = findImageAt(x, y);
+    if (imageLetter && selectedLetter) handleImagePress(imageLetter);
+  }, [findImageAt, handleImagePress, lineActive, selectedLetter]);
+
   const handleHover = useCallback((x: number, y: number) => {
     const imageLetter = findImageAt(x, y);
     setHoveredImage(prev => (prev === imageLetter ? prev : imageLetter));
@@ -485,10 +493,12 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
       'worklet';
       runOnJS(handleGestureEnd)(e.x, e.y);
     })
-    .onFinalize(() => {
+    .onFinalize((e, success) => {
       'worklet';
       runOnJS(setHoveredImage)(null);
-    }), [handleGestureStart, handleGestureEnd, handleHover, lineX2, lineY2]);
+      // A tap never becomes a drag, so onEnd doesn't run: tidy up, and treat it as tap-to-match.
+      if (!success) runOnJS(handleGestureCancel)(e.x, e.y);
+    }), [handleGestureStart, handleGestureEnd, handleGestureCancel, handleHover, lineX2, lineY2]);
 
   return (
     <View style={styles.container}>
@@ -680,6 +690,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
 
         {gameComplete ? (
           <View style={styles.winOverlay}>
+            <Confetti />
             <View style={[styles.winCard, isCompactLandscape && styles.winCardCompact]}>
               <Text style={[styles.winTitle, isCompactLandscape && styles.winTitleCompact]}>Great Job!</Text>
               <Text style={[styles.winSubtitle, isCompactLandscape && styles.winSubtitleCompact]}>

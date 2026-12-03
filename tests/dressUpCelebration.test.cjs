@@ -13,7 +13,7 @@ function setup({ muted = false } = {}) {
   const exports = {};
   runInNewContext(outputText, {
     exports,
-    setTimeout(callback, delay) { assert.equal(delay, 3000); finishHold = callback; return 1; },
+    setTimeout(callback, delay) { assert.equal(delay, 2000); finishHold = callback; return 1; },
     clearTimeout() { cancelled++; },
   });
   const cancel = exports.startDressUpCelebration(

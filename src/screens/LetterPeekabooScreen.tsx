@@ -75,6 +75,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
   const preferredLetter = route.params?.letter;
   const [screenReader, setScreenReader] = useState(false);
   const [phase, setPhase] = useState<Phase>('intro');
+  const [introDone, setIntroDone] = useState(0);
   const [round, setRound] = useState(() => makeRound(0, new Set(), preferredLetter));
   const [score, setScore] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -142,7 +143,10 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
       playBackgroundMusic(settings.bgMusicEnabled, 'play');
       introPlaying.current = settings.soundEnabled;
       playScreenIntro('peekaboo', settings.soundEnabled, () => {
-        if (active) introPlaying.current = false;
+        if (!active) return;
+        introPlaying.current = false;
+        // If the intro ran past the shuffle, the first letter was never said: say it now.
+        setIntroDone(n => n + 1);
       });
       resetGame();
     });
@@ -169,9 +173,15 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
     } else if (phase === 'shuffle') {
       later(100, () => setRound(previous => swapAdjacent(previous, firstSwap)));
       later(660, () => setRound(previous => swapAdjacent(previous, 1 - firstSwap)));
-      later(1220, () => setPhase('play'));
+      // After a few wins the doors mix one more time.
+      if (score >= 4) {
+        later(1220, () => setRound(previous => swapAdjacent(previous, firstSwap)));
+        later(1780, () => setPhase('play'));
+      } else {
+        later(1220, () => setPhase('play'));
+      }
     } else if (phase === 'found') {
-      later(1350, () => {
+      later(1900, () => {
         if (score === WIN_TARGET) {
           setPhase('complete');
           celebrateWin('peekaboo');
@@ -190,7 +200,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
       if (!introPlaying.current) playPrompt(targetLetter);
     }, phase === 'preview' ? 160 : 300);
     return () => clearTimeout(timer);
-  }, [currentRound, isFocused, phase, playPrompt, targetLetter]);
+  }, [currentRound, introDone, isFocused, phase, playPrompt, targetLetter]);
 
   const choose = (letter: string) => {
     if (phase !== 'play' || solved.current || openedLetters.current.has(letter)) return;
@@ -211,6 +221,9 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
     setScore(value => value + 1);
     setPhase('found');
     playLetterSound('correct', soundEnabled);
+    playSparkleSound(soundEnabled);
+    // "Peekaboo! ... Apple!"
+    retryTimer.current = setTimeout(() => playWordSound(targetLetter, soundEnabled), 500);
   };
 
   const lastOpened = opened[opened.length - 1];

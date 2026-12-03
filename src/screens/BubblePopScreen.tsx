@@ -26,6 +26,7 @@ import {
   playScreenIntro,
   stopSound,
   stopAlphabetSong,
+  playSparkleSound,
 } from '../audio/audio';
 import { loadSettings, AppSettings } from '../storage/settings';
 import { colors } from '../theme/colors';
@@ -49,6 +50,9 @@ interface WrongBoom {
   x: number;
   y: number;
   size: number;
+  /** 'pop' = a correct pop (splash + letter), otherwise a soft wrong puff. */
+  kind?: 'pop' | 'wrong';
+  letter?: string;
 }
 
 const BUBBLE_COUNT = 4;
@@ -57,6 +61,7 @@ const WIN_TARGET = 10;
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { Confetti } from '../components/WinCelebration';
 
 export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ navigation }) => {
   const { width, height } = useWindowDimensions();
@@ -76,10 +81,14 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [wrongBooms, setWrongBooms] = useState<WrongBoom[]>([]);
   const [score, setScore] = useState(0);
+  const scoreRef = useRef(0);
+  scoreRef.current = score;
   const [isWinning, setIsWinning] = useState(false);
   const [introReady, setIntroReady] = useState(false);
   const [highlightedWinLetter, setHighlightedWinLetter] = useState<string | null>(null);
   const [lastInteraction, setLastInteraction] = useState(Date.now());
+  const [misses, setMisses] = useState(0);
+  const [playAgainReady, setPlayAgainReady] = useState(false);
   
   // Create fixed shared values for bubbles
   const yValues = [
@@ -147,7 +156,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
       size: bubbleSize,
       speed: slowStart
         ? Math.random() * 3000 + 15000 // 15-18 seconds for the welcome wave
-        : Math.random() * 4000 + 8000, // 8-12 seconds
+        : Math.random() * 4000 + Math.max(5000, 8000 - scoreRef.current * 300), // 8-12s, quicker as the score grows
       isPopped: false,
     };
   }, [width, height, bubbleSize, getRandomLetter, yValues]);
@@ -223,15 +232,11 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
       setWrongBooms(prev => prev.filter(boom => boom.id !== boomId));
     }, 450);
 
-    screenShake.value = withSequence(
-      withTiming(-8, { duration: 45 }),
-      withTiming(8, { duration: 45 }),
-      withTiming(-5, { duration: 45 }),
-      withTiming(0, { duration: 45 })
-    );
-
-    setScore(s => Math.max(0, s - 1));
+    // Gentle: no lost points and no screen shake. Say the letter again, and show it after two misses.
+    setMisses(m => m + 1);
     playLetterSound('wrong', soundEnabled);
+    setTimeout(() => playLetterSound(targetLetterRef.current, soundEnabled), 650);
+    setLastInteraction(Date.now());
 
     setBubbles(prev => {
       const bubbleIndex = prev.findIndex(b => b.id === bubble.id);
@@ -244,14 +249,14 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
       }, 0);
       return next;
     });
-  }, [createBubble, screenShake, soundEnabled, yValues]);
+  }, [createBubble, soundEnabled, yValues]);
 
   useEffect(() => {
     if (isWinning || !isFocused || !introReady) return;
     const timer = setTimeout(() => {
       playLetterSound(targetLetter, soundEnabled);
       setLastInteraction(Date.now());
-    }, 2000);
+    }, 6000);
     return () => clearTimeout(timer);
   }, [introReady, targetLetter, isWinning, isFocused, lastInteraction, soundEnabled]);
 
@@ -262,13 +267,21 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
     if (bubble.letter === targetLetter) {
       recordLetter(bubble.letter);
       playLetterSound('correct', soundEnabled);
+      playSparkleSound(soundEnabled);
       setScore(s => s + 1);
+      setMisses(0);
+      const popId = Math.random().toString(36).substring(7);
+      setWrongBooms(prev => [...prev, {
+        id: popId, x: bubble.x, y: yValues[bubble.yIndex].value, size: bubble.size, kind: 'pop', letter: bubble.letter,
+      }]);
+      setTimeout(() => setWrongBooms(prev => prev.filter(b => b.id !== popId)), 900);
       
       // Mark as popped
       setBubbles(prev => prev.map(b => b.id === bubble.id ? { ...b, isPopped: true } : b));
       
       // Add current target to used letters
-      setUsedLetters(prev => [...prev, targetLetter]);
+      const nowUsed = [...usedLetters, targetLetter];
+      setUsedLetters(nowUsed);
       
       // Stop animation for this bubble
       yValues[bubble.yIndex].value = yValues[bubble.yIndex].value; // Stop current animation
@@ -278,15 +291,12 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
         if (score + 1 >= WIN_TARGET) {
           showWinEffect();
         } else {
-          setUsedLetters(prev => {
-            const next = getRandomLetter(prev);
-            setTargetLetter(next);
-            playLetterSound(next, soundEnabled);
-            resetBubbles(next);
-            return prev;
-          });
+          const next = getRandomLetter(nowUsed);
+          setTargetLetter(next);
+          playLetterSound(next, soundEnabled);
+          resetBubbles(next);
         }
-      }, 500);
+      }, 1000);
     } else {
       triggerWrongPop(bubble);
     }
@@ -305,9 +315,8 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
       true
     );
 
-    playAlphabetSong(soundEnabled, () => {
-      // Logic for play again if needed
-    });
+    playAlphabetSong(soundEnabled, () => setPlayAgainReady(true));
+    winTimeouts.current.push(setTimeout(() => setPlayAgainReady(true), 3000));
 
     const letterTimings: { [key: string]: number } = {
       'A': 500, 'B': 1200, 'C': 1900, 'D': 2600, 'E': 3300, 'F': 4000, 'G': 4700,
@@ -357,6 +366,15 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
   }, [isFocused, width, height]);
 
   const handleRestart = () => {
+    stopAlphabetSong();
+    winTimeouts.current.forEach(clearTimeout);
+    winTimeouts.current = [];
+    winScale.value = 0;
+    winJump.value = 0;
+    setHighlightedWinLetter(null);
+    setPlayAgainReady(false);
+    setMisses(0);
+    playBackgroundMusic(settings?.bgMusicEnabled ?? true, 'play');
     setIsWinning(false);
     setWrongBooms([]);
     setScore(0);
@@ -379,7 +397,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               activeOpacity={0.7}
             >
               <Text style={[styles.targetLabel, isCompactLandscape && styles.targetLabelCompact]}>Listen and pop:</Text>
-              <Text style={[styles.targetLetter, isCompactLandscape && styles.targetLetterCompact]}>🔊</Text>
+              <Text style={[styles.targetLetter, isCompactLandscape && styles.targetLetterCompact]}>{misses >= 2 ? `🔊 ${targetLetter}` : '🔊'}</Text>
             </TouchableOpacity>
             <ScoreBadge value={score} total={WIN_TARGET} compact={isCompactLandscape} label="bubbles popped" />
           </View>
@@ -395,7 +413,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
             />
           ))}
           {wrongBooms.map(boom => (
-            <WrongBoomItem key={boom.id} boom={boom} />
+            boom.kind === 'pop' ? <PopBurst key={boom.id} boom={boom} /> : <WrongBoomItem key={boom.id} boom={boom} />
           ))}
         </Animated.View>
 
@@ -408,6 +426,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               size="small"
               style={StyleSheet.flatten([styles.lobbyButton, isCompactLandscape && styles.lobbyButtonCompact])}
             />
+            <Confetti />
             <Text style={styles.winTitle}>Winner! 🎈</Text>
             <View style={[styles.winGrid, isCompactLandscape && styles.winGridCompact]}>
               {ALPHABET_DATA.map(data => (
@@ -424,7 +443,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
                 </Animated.View>
               ))}
             </View>
-            {highlightedWinLetter === 'Z' && (
+            {playAgainReady && (
               <PrimaryButton
                 label="Play Again"
                 onPress={handleRestart}
@@ -492,6 +511,45 @@ const BubbleItem = ({
   );
 };
 
+const POP_DROPS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+// A correct pop: the bubble's rim bursts outward, droplets fly, and the letter floats up big.
+const PopBurst = ({ boom }: WrongBoomItemProps) => {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withTiming(1, { duration: 850 });
+  }, [t]);
+  const tint = bubbleTint(boom.letter ?? 'A');
+  const ring = useAnimatedStyle(() => ({
+    opacity: 1 - t.value,
+    transform: [{ scale: 1 + t.value * 0.9 }],
+  }));
+  const letter = useAnimatedStyle(() => ({
+    opacity: t.value < 0.7 ? 1 : 1 - (t.value - 0.7) / 0.3,
+    transform: [{ translateY: -boom.size * 0.6 * t.value }, { scale: 1 + t.value * 0.5 }],
+  }));
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: boom.x, top: boom.y, width: boom.size, height: boom.size }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: boom.size / 2, borderWidth: 6, borderColor: tint.rim }, ring]} />
+      {POP_DROPS.map(angle => <PopDrop key={angle} angle={angle} size={boom.size} color={tint.rim} t={t} />)}
+      <Animated.Text style={[styles.popLetter, { fontSize: boom.size * 0.5, color: tint.text }, letter]}>{boom.letter}</Animated.Text>
+    </View>
+  );
+};
+
+const PopDrop = ({ angle, size, color, t }: { angle: number; size: number; color: string; t: SharedValue<number> }) => {
+  const rad = (angle * Math.PI) / 180;
+  const dot = Math.max(8, size * 0.1);
+  const style = useAnimatedStyle(() => ({
+    opacity: 1 - t.value,
+    transform: [
+      { translateX: Math.cos(rad) * size * 0.85 * t.value },
+      { translateY: Math.sin(rad) * size * 0.85 * t.value },
+    ],
+  }));
+  return <Animated.View style={[{ position: 'absolute', left: size / 2 - dot / 2, top: size / 2 - dot / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: color }, style]} />;
+};
+
 const WrongBoomItem = ({ boom }: WrongBoomItemProps) => {
   const progress = useSharedValue(0);
 
@@ -522,7 +580,7 @@ const WrongBoomItem = ({ boom }: WrongBoomItemProps) => {
         },
       ]}
     >
-      <Text style={styles.wrongBoomText}>💥</Text>
+      <Text style={styles.wrongBoomText}>💨</Text>
     </Animated.View>
   );
 };
@@ -625,6 +683,7 @@ const styles = StyleSheet.create({
   bubbleContainer: {
     position: 'absolute',
   },
+  popLetter: { position: 'absolute', alignSelf: 'center', top: '18%', fontWeight: '900', textShadowColor: '#FFFFFF', textShadowRadius: 6 },
   wrongBoom: {
     position: 'absolute',
     justifyContent: 'center',

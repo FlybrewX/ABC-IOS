@@ -366,7 +366,7 @@ test('correct feedback uses a quiet bundled chime under a third of a second', as
   const feedback = audio.playFeedback('correct', true);
   await flush();
   assert.equal(audio.players[0].source, path);
-  assert.equal(audio.players[0].volume, 0.25);
+  assert.equal(audio.players[0].volume, 0.6);
   audio.players[0].emit({ didJustFinish: true });
   assert.equal(await feedback, true);
   assert.equal(audio.players[0].removed, 1);

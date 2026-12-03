@@ -41,6 +41,7 @@ import { getIsCompactLandscape, isPad } from '../utils/device';
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { Confetti } from '../components/WinCelebration';
 
 const IMAGE_LETTERS = LETTER_IMAGE_KEYS;
 const TOTAL_IMAGE_LETTERS = IMAGE_LETTERS.length;
@@ -204,12 +205,13 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
     }
   }, []);
 
+  // Read shared values in animated styles, not in render, or the win screen never moves.
+  const winOverlayStyle = useAnimatedStyle(() => ({ opacity: winScale.value }));
+  const winJumpStyle = useAnimatedStyle(() => ({ transform: [{ translateY: winJump.value }] }));
+
   const playRoundPrompt = useCallback((letter: string) => {
     clearPromptTimeout();
     playLetterSound(letter, soundEnabled);
-    if (letter === 'L') {
-      return;
-    }
     promptTimeout.current = setTimeout(() => {
       playWordSound(letter, soundEnabled);
     }, 1000);
@@ -406,6 +408,9 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
       const newUsed = [...usedLetters, currentLetter];
 
       playLetterSound('correct', soundEnabled);
+      // Reward with the word itself ("Umbrella!").
+      clearPromptTimeout();
+      promptTimeout.current = setTimeout(() => playWordSound(currentLetter, soundEnabled), 400);
       setMatches(nextMatches);
       setUsedLetters(newUsed);
       setIsRoundLocked(true);
@@ -423,12 +428,15 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 
       successTimeout.current = setTimeout(() => {
         startRound(newUsed, nextMatches);
-      }, 1200);
+      }, 1800);
       return;
     }
 
     updateDropZoneState('active');
     playLetterSound('wrong', soundEnabled);
+    // Say the letter we're looking for again.
+    clearPromptTimeout();
+    promptTimeout.current = setTimeout(() => playLetterSound(currentLetter, soundEnabled), 650);
   }, [
     currentLetter,
     dropLayout,
@@ -650,7 +658,8 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
         </SafeAreaView>
 
         {isWinning && (
-          <Animated.View style={[styles.winOverlay, { opacity: winScale.value }]}>
+          <Animated.View style={[styles.winOverlay, winOverlayStyle]}>
+            <Confetti />
             <PrimaryButton
               label="Lobby"
               onPress={() => navigation.popTo('WorldMap')}
@@ -672,7 +681,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
                       style={[
                         styles.winItem,
                         highlightedLetter === data.char && styles.highlightedWinItem,
-                        { transform: [{ translateY: winJump.value }] },
+                        winJumpStyle,
                       ]}
                     >
                       <Text style={styles.winLetter}>{data.char}</Text>
