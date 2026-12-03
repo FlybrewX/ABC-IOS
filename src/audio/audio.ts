@@ -6,6 +6,7 @@ let playBgPlayer: AudioPlayer | null = null;
 let alphabetSongPlayer: AudioPlayer | null = null;
 let sparklePlayer: AudioPlayer | null = null;
 let feedbackPlayer: AudioPlayer | null = null;
+const feedbackPlayers: { [key: string]: AudioPlayer } = {};
 let soundCache: { [key: string]: AudioPlayer } = {};
 let introStatusSubscription: { remove: () => void } | null = null;
 let introFinishCallback: (() => void) | null = null;
@@ -275,8 +276,12 @@ export const playWordSound = async (letter: string, enabled: boolean = true, int
   }
 };
 
+const FEEDBACK_KEYS = new Set(['correct', 'success', 'wrong']);
+
 export const playLetterSound = async (letter: string, enabled: boolean = true, interruptIntro: boolean = true) => {
   if (!enabled) return;
+  // Chimes get their own players, so a letter or word spoken right after doesn't cut them off.
+  if (FEEDBACK_KEYS.has(letter.toLowerCase())) return playFeedbackSound(letter.toLowerCase(), enabled);
 
   try {
     const l = letter.toLowerCase();
@@ -426,6 +431,9 @@ export const unloadAllSounds = async (keepBackground: boolean = false) => {
   clearPendingScreenIntro();
   if (currentSound) {
     try {
+      // Drop the removed player from the cache too, or that letter stays silent afterwards.
+      const removed = currentSound;
+      Object.keys(soundCache).forEach(key => { if (soundCache[key] === removed) delete soundCache[key]; });
       currentSound.remove();
       currentSound = null;
     } catch (error) {
@@ -469,14 +477,11 @@ export const unloadAllSounds = async (keepBackground: boolean = false) => {
     }
   }
 
-  if (feedbackPlayer) {
-    try {
-      feedbackPlayer.remove();
-      feedbackPlayer = null;
-    } catch (error) {
-      console.error('Error unloading feedback player:', error);
-    }
-  }
+  Object.keys(feedbackPlayers).forEach(key => {
+    try { feedbackPlayers[key].remove(); } catch (error) {}
+    delete feedbackPlayers[key];
+  });
+  feedbackPlayer = null;
 };
 
 export const playSparkleSound = async (enabled: boolean = true) => {
@@ -485,6 +490,7 @@ export const playSparkleSound = async (enabled: boolean = true) => {
     if (!sparklePlayer) {
       sparklePlayer = createAudioPlayer(require('../../assets/sounds/sparkle.mp3'));
     }
+    try { if (sparklePlayer?.isLoaded) sparklePlayer.seekTo(0); } catch (e) {}
     sparklePlayer?.play();
   } catch (error) {
     console.error('Error playing sparkle sound:', error);
@@ -494,17 +500,19 @@ export const playSparkleSound = async (enabled: boolean = true) => {
 export const playFeedbackSound = async (type: 'correct' | 'wrong' | string, enabled: boolean = true) => {
   if (!enabled) return;
   try {
-    const soundSource = LETTER_SOUNDS[type] || null;
+    const key = type === 'success' ? 'correct' : type;
+    const soundSource = LETTER_SOUNDS[key] || null;
     if (!soundSource) return;
 
-    if (feedbackPlayer) {
-      try {
-        feedbackPlayer.pause();
-        feedbackPlayer.remove();
-      } catch (e) {}
+    let player = feedbackPlayers[key];
+    if (!player) {
+      player = createAudioPlayer(soundSource);
+      feedbackPlayers[key] = player;
+    } else {
+      try { if (player.isLoaded) player.seekTo(0); } catch (e) {}
     }
-    feedbackPlayer = createAudioPlayer(soundSource);
-    feedbackPlayer.play();
+    feedbackPlayer = player;
+    player.play();
   } catch (error) {
     console.error(`Error playing feedback sound ${type}:`, error);
   }

@@ -92,3 +92,9 @@ test('train cars are consecutive letters with gaps after the first car', () => {
     }
   }
 });
+
+test('hungry monster level 1 is a short round', () => {
+  assert.equal(m.monsterFeedsForLevel(1), 6);
+  assert.equal(m.monsterFeedsForLevel(2), m.MONSTER_FEEDS_PER_ROUND);
+  assert.equal(m.monsterFeedsForLevel(4), m.MONSTER_FEEDS_PER_ROUND);
+});

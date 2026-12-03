@@ -4,17 +4,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
-  FadeOut,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { WinCelebration } from '../components/WinCelebration';
 import { LETTER_IMAGES } from '../data/letterImages';
 import {
   isMemoryPair,
@@ -87,6 +86,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
       const nextMatched = [...matched, card.letter];
       later(() => {
         playLetterSound('correct', soundEnabled);
+        later(() => playWordSound(card.letter, soundEnabled), 350);
         setMatched(nextMatched);
         setOpen([]);
         busy.current = false;
@@ -96,24 +96,22 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
           later(() => {
             playSparkleSound(soundEnabled);
             setBanner(nextLevel > level ? `Level ${nextLevel}!` : 'You found them all!');
-          }, 500);
+          }, 1300);
           later(() => {
             setBanner(null);
             setLevel(nextLevel);
             newDeck(nextLevel);
-          }, 2600);
+          }, 4200);
         }
       }, 700);
     } else {
-      later(() => {
-        playLetterSound('wrong', soundEnabled);
-        setWrong([open[0], card.id]);
-      }, 700);
+      // Missing is part of memory games: no buzzer, just a gentle wobble and flip back.
+      later(() => setWrong([open[0], card.id]), 650);
       later(() => {
         setOpen([]);
         setWrong([]);
         busy.current = false;
-      }, 1500);
+      }, 1150);
     }
   };
 
@@ -158,13 +156,9 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
               ))}
             </View>
           )}
-          {banner && (
-            <Animated.View entering={ZoomIn.springify()} exiting={FadeOut} style={styles.bannerWrap} pointerEvents="none">
-              <Text style={styles.banner}>{banner}</Text>
-            </Animated.View>
-          )}
         </View>
       </SafeAreaView>
+      <WinCelebration title={banner} subtitle="Super memory!" color={'#6A57DB'} />
     </LinearGradient>
   );
 };
@@ -252,9 +246,4 @@ const styles = StyleSheet.create({
   matched: { borderColor: '#4CB782', backgroundColor: '#F1FBF5' },
   wrong: { borderColor: '#F08A7E', backgroundColor: '#FFF3F1' },
   cardLetter: { fontWeight: '900' },
-  bannerWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', zIndex: 60 },
-  banner: {
-    fontSize: isPad ? 60 : 40, fontWeight: '900', color: '#6A57DB', backgroundColor: '#FFFFFF',
-    paddingHorizontal: 28, paddingVertical: 10, borderRadius: 30, overflow: 'hidden', borderWidth: 4, borderColor: '#FFE08A',
-  },
 });

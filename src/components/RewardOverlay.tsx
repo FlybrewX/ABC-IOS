@@ -13,6 +13,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { onWinCelebration } from '../storage/progress';
+import { loadSettings } from '../storage/settings';
+import { playSparkleSound } from '../audio/audio';
 import type { WinResult } from '../data/rewards';
 
 // Mounted once in App.tsx, above every screen. Games only call celebrateWin(); this
@@ -53,6 +55,7 @@ export const RewardOverlay: React.FC = () => {
       next.forEach((card, index) => {
         later(START_DELAY + index * CARD_TIME, () => {
           setCards([card]);
+          loadSettings().then(settings => playSparkleSound(settings.soundEnabled)).catch(() => undefined);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         });
       });
@@ -149,10 +152,10 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 12,
   },
-  cardEmoji: { fontSize: 40 },
-  cardImage: { width: 56, height: 56 },
-  cardTitle: { fontSize: 18, fontWeight: '900', color: '#59417C' },
-  cardSubtitle: { fontSize: 13, fontWeight: '600', color: '#7F8C8D' },
+  cardEmoji: { fontSize: 64 },
+  cardImage: { width: 92, height: 92 },
+  cardTitle: { fontSize: 22, fontWeight: '900', color: '#59417C' },
+  cardSubtitle: { fontSize: 14, fontWeight: '600', color: '#7F8C8D' },
   parade: { position: 'absolute', bottom: 12, left: 0, flexDirection: 'row', gap: 8 },
   paradeAnimal: { fontSize: 52 },
 });

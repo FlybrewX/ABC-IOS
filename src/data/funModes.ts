@@ -25,6 +25,8 @@ export const levelFromWins = (wins: number, maxLevel: number) => Math.min(maxLev
 
 export const MONSTER_FEEDS_PER_ROUND = 10;
 export const MONSTER_MAX_LEVEL = 4;
+/** Level 1 is short so the youngest children reach the party quickly. */
+export const monsterFeedsForLevel = (level: number) => (level <= 1 ? 6 : MONSTER_FEEDS_PER_ROUND);
 
 export type MonsterRound = {
   target: string;

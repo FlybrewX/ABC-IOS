@@ -5,7 +5,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing,
   FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -16,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
 import { tileColors } from '../components/DraggableLetter';
 import { levelFromWins, TRAIN_MAX_LEVEL, trainRound, TrainRound, TRAINS_PER_ROUND } from '../data/funModes';
@@ -39,6 +39,8 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
   const [banner, setBanner] = useState<string | null>(null);
   const drive = useSharedValue(0);
   const busy = useRef(false);
+  const [reading, setReading] = useState<number | null>(null);
+  const [hintGap, setHintGap] = useState<number | null>(null);
   const filledRef = useRef<number[]>([]);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
@@ -51,6 +53,8 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     setFilled([]);
     setFlying(null);
     setShakes({});
+    setReading(null);
+    setHintGap(null);
     setRound(trainRound(lvl));
     setRoundId(id => id + 1);
     drive.value = -enterFrom;
@@ -99,9 +103,13 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     busy.current = true;
     playSparkleSound(soundEnabled);
     // Read the whole train aloud, then it drives away.
-    round.cars.forEach((letter, i) => later(() => playLetterSound(letter, soundEnabled), 500 + i * 700));
-    const readTime = 500 + round.cars.length * 700;
+    round.cars.forEach((letter, i) => later(() => {
+      setReading(i);
+      playLetterSound(letter, soundEnabled);
+    }, 400 + i * 560));
+    const readTime = 400 + round.cars.length * 560;
     later(() => {
+      setReading(null);
       drive.value = withTiming(sw * 1.2, { duration: 1300, easing: Easing.in(Easing.cubic) });
     }, readTime);
     const nextDone = done + 1;
@@ -134,13 +142,24 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     const next = [...filledRef.current, gapIndex];
     filledRef.current = next;
     setFilled(next);
-    if (next.length === round.gaps.length) later(finishTrain, 600);
+    if (next.length === round.gaps.length) {
+      busy.current = true;
+      later(finishTrain, 600);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finishTrain, round, soundEnabled]);
 
-  const refuse = (letter: string) => {
+  const refuse = (letter: string, gap?: number) => {
     setShakes(s => ({ ...s, [letter]: (s[letter] ?? 0) + 1 }));
     playLetterSound('wrong', soundEnabled);
+    if (!round) return;
+    const target = gap ?? openGaps[0];
+    if (target === undefined) return;
+    setHintGap(target);
+    // Hint: say the letter just before the gap (or just after, for the first car).
+    const neighbour = target > 0 ? round.cars[target - 1] : round.cars[target + 1];
+    if (neighbour && !openGaps.includes(target > 0 ? target - 1 : target + 1)) later(() => playLetterSound(neighbour, soundEnabled), 650);
+    later(() => setHintGap(h => (h === target ? null : h)), 1800);
   };
 
   const gapFor = (letter: string) => openGaps.find(g => round?.cars[g] === letter);
@@ -153,7 +172,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
       fill(target);
       return true;
     }
-    refuse(letter);
+    refuse(letter, target);
     return false;
   };
   const handleTap = (letter: string) => () => {
@@ -198,9 +217,12 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
                   const isGap = round.gaps.includes(i) && !filled.includes(i);
                   const color = CAR_COLORS[(letter.charCodeAt(0) - 65) % CAR_COLORS.length];
                   return (
-                    <View key={`${roundId}-${i}`} style={{ position: 'absolute', left: carX(i), top: carTop, width: carW, height: carH + wheel * 0.55 }}>
+                    <View key={`${roundId}-${i}`} style={{
+                      position: 'absolute', left: carX(i), top: carTop, width: carW, height: carH + wheel * 0.55,
+                      transform: reading === i ? [{ translateY: -carH * 0.12 }, { scale: 1.1 }] : undefined,
+                    }}>
                       <View style={[styles.car, { height: carH, backgroundColor: color, borderRadius: carW * 0.14 }]}>
-                        <View style={[styles.window, isGap && styles.gapWindow, { borderRadius: carW * 0.1 }]}>
+                        <View style={[styles.window, isGap && styles.gapWindow, isGap && hintGap === i && styles.hintWindow, { borderRadius: carW * 0.1 }]}>
                           {isGap ? (
                             <Text style={[styles.gapMark, { fontSize: carH * 0.42 }]}>?</Text>
                           ) : (
@@ -242,16 +264,11 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
                   </DragTile>
                 );
               })}
-
-              {banner && (
-                <Animated.View entering={ZoomIn.springify()} exiting={FadeOut} style={styles.bannerWrap} pointerEvents="none">
-                  <Text style={styles.banner}>{banner}</Text>
-                </Animated.View>
-              )}
             </>
           )}
         </View>
       </SafeAreaView>
+      <WinCelebration title={banner} subtitle="All aboard!" color={'#E2553F'} />
     </LinearGradient>
   );
 };
@@ -313,6 +330,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(0,0,0,0.18)', padding: 6,
   },
   window: { flex: 1, alignSelf: 'stretch', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  hintWindow: { backgroundColor: '#FFF4B8', borderColor: '#FFC93D', borderStyle: 'solid', borderWidth: 4 },
   gapWindow: { backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 3, borderStyle: 'dashed', borderColor: '#FFFFFF' },
   gapMark: { fontWeight: '900', color: '#FFFFFF' },
   carLetter: { fontWeight: '900' },
@@ -332,10 +350,5 @@ const styles = StyleSheet.create({
   blockText: {
     fontWeight: '900', color: '#FFFFFF',
     textShadowColor: 'rgba(0,0,0,0.25)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 3,
-  },
-  bannerWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', zIndex: 60 },
-  banner: {
-    fontSize: isPad ? 60 : 40, fontWeight: '900', color: '#E8484F', backgroundColor: '#FFFFFF',
-    paddingHorizontal: 28, paddingVertical: 10, borderRadius: 30, overflow: 'hidden', borderWidth: 4, borderColor: '#FFE08A',
   },
 });

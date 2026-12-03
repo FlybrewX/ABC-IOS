@@ -33,6 +33,8 @@ type Props = {
   children: React.ReactNode;
 };
 
+const TAP_SLOP = 10;
+
 export const DragTile: React.FC<Props> = ({
   x, y, width, height, onDrop, onTap, onMove, onRelease, flyTo, shake = 0, disabled, style, accessibilityLabel, testID, children,
 }) => {
@@ -68,9 +70,11 @@ export const DragTile: React.FC<Props> = ({
 
   const cx0 = x + width / 2;
   const cy0 = y + height / 2;
+  // One gesture handles both: a press that barely moves is a tap, anything further is a drag.
+  // (A separate Tap + Pan pair left the next drag stuck after a tapped tile was removed.)
   const pan = Gesture.Pan()
     .enabled(!disabled)
-    .minDistance(4)
+    .minDistance(0)
     .onBegin(() => {
       scale.value = withSpring(1.12);
     })
@@ -80,15 +84,16 @@ export const DragTile: React.FC<Props> = ({
       runOnJS(handleMove)(cx0 + e.translationX, cy0 + e.translationY);
     })
     .onEnd(e => {
-      runOnJS(handleEnd)(cx0 + e.translationX, cy0 + e.translationY);
+      if (Math.abs(e.translationX) < TAP_SLOP && Math.abs(e.translationY) < TAP_SLOP) {
+        tx.value = withSpring(0);
+        ty.value = withSpring(0);
+        runOnJS(handleTap)();
+      } else {
+        runOnJS(handleEnd)(cx0 + e.translationX, cy0 + e.translationY);
+      }
     })
     .onFinalize(() => {
       scale.value = withSpring(1);
-    });
-  const tap = Gesture.Tap()
-    .enabled(!disabled)
-    .onEnd(() => {
-      runOnJS(handleTap)();
     });
 
   const animated = useAnimatedStyle(() => ({
@@ -102,7 +107,7 @@ export const DragTile: React.FC<Props> = ({
   }));
 
   return (
-    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+    <GestureDetector gesture={pan}>
       <Animated.View
         accessible
         accessibilityRole="button"

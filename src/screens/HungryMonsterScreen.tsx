@@ -3,16 +3,17 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
 import { Monster, MonsterEvent } from '../components/Monster';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { ALPHABET_DATA } from '../data/letters';
 import {
   levelFromWins,
-  MONSTER_FEEDS_PER_ROUND,
+  monsterFeedsForLevel,
   MONSTER_MAX_LEVEL,
   monsterRound,
   MonsterRound,
@@ -45,6 +46,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
   const [event, setEvent] = useState<MonsterEvent>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const busy = useRef(false);
+  const feedsNeeded = monsterFeedsForLevel(level);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
 
@@ -117,7 +119,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     later(() => playWordSound(round.target, soundEnabled), 500);
     const nextFed = fed + 1;
     setFed(nextFed);
-    if (nextFed >= MONSTER_FEEDS_PER_ROUND) {
+    if (nextFed >= feedsNeeded) {
       celebrateWin('monster');
       const nextLevel = Math.min(level + 1, MONSTER_MAX_LEVEL);
       later(() => {
@@ -134,7 +136,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     } else {
       later(() => nextRound(level, nextFed, round.target), 2200);
     }
-  }, [fed, level, nextRound, round, soundEnabled]);
+  }, [fed, feedsNeeded, level, nextRound, round, soundEnabled]);
 
   const refuse = useCallback((letter: string) => {
     setEvent({ type: 'no', id: Date.now() });
@@ -145,6 +147,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
 
   const handleDrop = (letter: string) => (cx: number, cy: number) => {
     setHungry(false);
+    if (busy.current) return false;
     if (Math.hypot(cx - mouth.x, cy - mouth.y) > hitRadius) return false;
     if (letter === round?.target) {
       feed(letter);
@@ -181,7 +184,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
             <Text style={styles.title}>Hungry Monster</Text>
             <View style={styles.levelChip}><Text style={styles.levelText}>Level {level}</Text></View>
           </View>
-          <ScoreBadge value={fed} total={MONSTER_FEEDS_PER_ROUND} compact={!isPad} label="cookies eaten" />
+          <ScoreBadge value={fed} total={feedsNeeded} compact={!isPad} label="cookies eaten" />
         </View>
 
         <View style={styles.stage} onLayout={e => setStage({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
@@ -226,8 +229,9 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
               </Pressable>
 
               <View style={{ position: 'absolute', left: mx, top: my }} testID="monster">
-                <Monster size={monsterSize} colors={palette} fullness={fed / MONSTER_FEEDS_PER_ROUND} hungry={hungry} event={event} />
+                <Monster size={monsterSize} colors={palette} fullness={fed / feedsNeeded} hungry={hungry} event={event} />
               </View>
+              {event?.type === 'chomp' && <Crumbs key={event.id} x={mouth.x} y={mouth.y} size={monsterSize} />}
 
               {round.options.map((letter, i) => {
                 if (letter === eaten) return null;
@@ -253,18 +257,30 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                   </DragTile>
                 );
               })}
-
-              {banner && (
-                <Animated.View entering={ZoomIn.springify()} exiting={FadeOut} style={styles.bannerWrap} pointerEvents="none">
-                  <Text style={[styles.banner, { color: palette[1] }]}>{banner}</Text>
-                </Animated.View>
-              )}
             </>
           )}
         </View>
       </SafeAreaView>
+      <WinCelebration title={banner} subtitle="The monster is full!" color={palette[1]} />
     </LinearGradient>
   );
+};
+
+// A little burst of cookie crumbs from the monster's mouth on every chomp.
+const CRUMBS = [[-1, -0.6], [-0.7, -1], [0, -1.1], [0.7, -1], [1, -0.6], [-0.5, 0.2], [0.5, 0.2]];
+const Crumbs: React.FC<{ x: number; y: number; size: number }> = ({ x, y, size }) => (
+  <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 4 }]}>
+    {CRUMBS.map(([dx, dy], i) => <Crumb key={i} x={x} y={y} dx={dx * size * 0.32} dy={dy * size * 0.28} dot={Math.max(7, size * 0.035)} />)}
+  </View>
+);
+const Crumb: React.FC<{ x: number; y: number; dx: number; dy: number; dot: number }> = ({ x, y, dx, dy, dot }) => {
+  const t = useSharedValue(0);
+  useEffect(() => { t.value = withTiming(1, { duration: 650, easing: Easing.out(Easing.quad) }); }, [t]);
+  const style = useAnimatedStyle(() => ({
+    opacity: 1 - t.value,
+    transform: [{ translateX: dx * t.value }, { translateY: dy * t.value + 40 * t.value * t.value }, { scale: 1 - t.value * 0.4 }],
+  }));
+  return <Animated.View style={[{ position: 'absolute', left: x - dot / 2, top: y - dot / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: '#C2843A' }, style]} />;
 };
 
 const Cookie: React.FC<{ size: number; letter: string; show: 'letter' | 'picture' }> = ({ size, letter, show }) => (
@@ -317,9 +333,4 @@ const styles = StyleSheet.create({
   chip: { position: 'absolute', backgroundColor: '#6B3E1E' },
   cookieLabel: { backgroundColor: '#FFFDF6', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#F3D9AE' },
   cookieLetter: { fontWeight: '900', color: '#4A3566' },
-  bannerWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', zIndex: 60 },
-  banner: {
-    fontSize: isPad ? 64 : 44, fontWeight: '900', backgroundColor: '#FFFFFF', paddingHorizontal: 28, paddingVertical: 10,
-    borderRadius: 30, overflow: 'hidden', borderWidth: 4, borderColor: '#FFE08A',
-  },
 });

@@ -68,7 +68,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
           )}
         </View>
 
-        {/* Right page: 4 × 3 sticker grid */}
+        {/* Right page: 4 × 4 sticker grid */}
         <View style={[styles.page, styles.grid, { left: page.rightX, top: page.top, width: page.width, height: page.height, rowGap: gap, columnGap: gap }]}>
           {STICKERS.map(sticker => {
             const earned = sticker.earned(progress);
@@ -87,7 +87,13 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
               >
                 {earned ? (
                   <Bouncy active={picked === sticker.id}>
-                    <Image source={STICKER_IMAGES[sticker.id]} style={{ width: slot, height: slot }} resizeMode="contain" />
+                    {STICKER_IMAGES[sticker.id] ? (
+                      <Image source={STICKER_IMAGES[sticker.id]} style={{ width: slot, height: slot }} resizeMode="contain" />
+                    ) : (
+                      <View style={[styles.emojiSticker, { width: slot, height: slot, borderRadius: slot / 2 }]}>
+                        <Text style={{ fontSize: slot * 0.58 }}>{sticker.emoji}</Text>
+                      </View>
+                    )}
                   </Bouncy>
                 ) : (
                   <Image source={STICKER_SLOT_IMAGE} style={{ width: slot, height: slot, opacity: locked ? 0.4 : 0.85 }} resizeMode="contain" />
@@ -127,6 +133,7 @@ const Bouncy: React.FC<{ active: boolean; children: React.ReactNode }> = ({ acti
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#9EEFCC', alignItems: 'center', justifyContent: 'center' },
   back: { position: 'absolute', zIndex: 2 },
+  emojiSticker: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#FFE08A' },
   page: { position: 'absolute' },
   leftPage: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   title: { fontSize: 24, fontWeight: '900', color: '#59417C', textAlign: 'center' },

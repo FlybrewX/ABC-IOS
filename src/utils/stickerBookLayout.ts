@@ -1,5 +1,5 @@
 // Fits the whole open scrapbook (1536×1024 art, 3:2) on screen and places the content on
-// its pages: the pet on the left page, a 4×3 sticker grid on the right page.
+// its pages: the pet on the left page, a 4×4 sticker grid on the right page.
 
 export const BOOK_ASPECT = 1536 / 1024;
 // Fractions of the book image taken by its decorated border and the centre spine.
@@ -7,7 +7,7 @@ const EDGE_X = 0.085;
 const EDGE_Y = 0.1;
 const SPINE = 0.035;
 export const STICKER_COLUMNS = 4;
-export const STICKER_ROWS = 3;
+export const STICKER_ROWS = 4;
 
 export type StickerBookLayout = {
   bookWidth: number;
