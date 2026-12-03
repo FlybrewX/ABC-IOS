@@ -55,6 +55,7 @@ const JourneyBadges: React.FC<{ mark: JourneyMark; size: number }> = ({ mark, si
   );
 };
 import { PrimaryButton } from '../components/PrimaryButton';
+import { useParentalGate } from '../components/ParentalGate';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { getWorldMapGridLayout } from '../utils/worldMapLayout';
@@ -349,6 +350,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
+  const parentGate = useParentalGate();
   const useCompactLayout = Math.min(width, height) < 600;
   const [gridArea, setGridArea] = useState({ width: 0, height: 0 });
   // Until settings load, show no locks rather than flashing them for unlocked families.
@@ -400,7 +402,10 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
       // One free try of each locked game, so the child can see what it is before a
       // grown-up is asked. The purchase itself stays behind the parental gate.
       if (!canTryActivity(await loadProgress(), bubble.id)) {
-        navigation.navigate('Paywall', { lockedActivity: bubble.label });
+        // Unlock options are for grown-ups (App Store Kids category, guideline 1.3).
+        parentGate.ask(`${bubble.label} is locked. Grown-ups, please solve to see the unlock options:`, () => {
+          navigation.navigate('Paywall', { lockedActivity: bubble.label });
+        });
         return;
       }
       setProgress(await spendActivityTry(bubble.id));
@@ -478,6 +483,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
           )}
         </View>
       </SafeAreaView>
+      {parentGate.element}
     </ImageBackground>
   );
 };
