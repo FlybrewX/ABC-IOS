@@ -18,6 +18,9 @@ export const STICKER_IMAGES: Record<string, ImageSourcePropType> = {
   cookie: require('../../assets/images/stickers/sticker-cookie.png'),
   cards: require('../../assets/images/stickers/sticker-cards.png'),
   train: require('../../assets/images/stickers/sticker-train.png'),
+  'shooting-star': require('../../assets/images/stickers/sticker-shooting-star.png'),
+  drum: require('../../assets/images/stickers/sticker-drum.png'),
+  flower: require('../../assets/images/stickers/sticker-flower.png'),
 };
 
 export const STICKER_SLOT_IMAGE: ImageSourcePropType = require('../../assets/images/stickers/sticker-slot.png');

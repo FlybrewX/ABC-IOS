@@ -73,6 +73,9 @@ const ALPHABET_BINGO_IMAGE = require('../../assets/images/ui/mode_10.png');
 const HUNGRY_MONSTER_IMAGE = require('../../assets/images/ui/mode_11.png');
 const ALPHABET_TRAIN_IMAGE = require('../../assets/images/ui/mode_12.png');
 const MEMORY_CARDS_IMAGE = require('../../assets/images/ui/mode_13.png');
+const STAR_CATCHER_IMAGE = require('../../assets/images/ui/mode_14.png');
+const ECHO_DRUMS_IMAGE = require('../../assets/images/ui/mode_15.png');
+const LETTER_GARDEN_IMAGE = require('../../assets/images/ui/mode_16.png');
 
 type BubbleConfig = {
   id: ActivityId;
@@ -229,8 +232,7 @@ const BUBBLES: BubbleConfig[] = [
     id: 'catcher',
     label: 'Star Catcher',
     target: 'StarCatcher',
-    emoji: '🌠',
-    tint: ['#4B4FB8', '#26256B'],
+    image: STAR_CATCHER_IMAGE,
     description: 'Slide the basket to catch the right letter stars',
     top: 60,
     left: 1800,
@@ -242,8 +244,7 @@ const BUBBLES: BubbleConfig[] = [
     id: 'drums',
     label: 'Echo Drums',
     target: 'EchoDrums',
-    emoji: '🥁',
-    tint: ['#FFD2A1', '#FF8A4C'],
+    image: ECHO_DRUMS_IMAGE,
     description: 'Listen to the drums and tap them back',
     top: 290,
     left: 1800,
@@ -255,8 +256,7 @@ const BUBBLES: BubbleConfig[] = [
     id: 'garden',
     label: 'Letter Garden',
     target: 'LetterGarden',
-    emoji: '🌻',
-    tint: ['#D6F5C9', '#7ACB6A'],
+    image: LETTER_GARDEN_IMAGE,
     description: 'Water the right pot and watch it bloom',
     top: 175,
     left: 2080,

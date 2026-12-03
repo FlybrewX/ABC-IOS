@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
@@ -15,12 +14,18 @@ import { celebrateWin, recordLetter } from '../storage/progress';
 import { useGameSession } from '../utils/useGameSession';
 import { isPad } from '../utils/device';
 
-const DRUM_COLORS: [string, string][] = [
-  ['#FF6B7F', '#C93D55'],
-  ['#4FA8FF', '#2B74C7'],
-  ['#3FCB8E', '#22935F'],
-  ['#FFB13D', '#C97F12'],
+// Painted drums, each with its darker shade for the letter on the skin.
+const DRUMS: { rest: ImageSourcePropType; hit: ImageSourcePropType; ink: string }[] = [
+  { rest: require('../../assets/images/drums/drum-red-rest.png'), hit: require('../../assets/images/drums/drum-red-hit.png'), ink: '#C93D55' },
+  { rest: require('../../assets/images/drums/drum-blue-rest.png'), hit: require('../../assets/images/drums/drum-blue-hit.png'), ink: '#2B74C7' },
+  { rest: require('../../assets/images/drums/drum-green-rest.png'), hit: require('../../assets/images/drums/drum-green-hit.png'), ink: '#22935F' },
+  { rest: require('../../assets/images/drums/drum-orange-rest.png'), hit: require('../../assets/images/drums/drum-orange-hit.png'), ink: '#C97F12' },
 ];
+const STAGE = require('../../assets/images/drums/drums-stage.jpg');
+const SPOTLIGHT = require('../../assets/images/drums/drums-spotlight.png');
+// Drum art geometry (fractions of the square image): the blank skin ellipse, and the drum's bottom.
+const SKIN = { cx: 0.5, cy: 0.22, w: 0.76, h: 0.28 };
+const DRUM_BOTTOM = 0.96;
 const BEAT_MS = 850;
 
 /** wait: about to play the pattern. between: an echo just finished, the next one is coming. */
@@ -138,7 +143,7 @@ export const EchoDrumsScreen: React.FC<BaseScreenProps<'EchoDrums'>> = ({ naviga
   const count = round?.letters.length ?? 3;
   const gap = sw * 0.04;
   const drumW = Math.floor(Math.min((sw * 0.78 - gap * (count - 1)) / count, sh * 0.62, isPad ? 230 : 170));
-  const drumH = Math.floor(drumW * 0.95);
+  const drumH = drumW;
   const rowW = count * drumW + (count - 1) * gap;
   const drumX = (i: number) => (sw - rowW) / 2 + i * (drumW + gap);
   const drumTop = Math.max(sh * 0.3, sh - drumH - sh * 0.12);
@@ -146,7 +151,8 @@ export const EchoDrumsScreen: React.FC<BaseScreenProps<'EchoDrums'>> = ({ naviga
   const help = () => { playIntro(); guide.replay(); };
 
   return (
-    <LinearGradient colors={['#3A1D57', '#6E2C66', '#A2477A']} style={styles.container}>
+    <View style={styles.container}>
+      <Image source={STAGE} resizeMode="cover" style={styles.fill} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
           <View style={styles.headerSide}>
@@ -167,15 +173,25 @@ export const EchoDrumsScreen: React.FC<BaseScreenProps<'EchoDrums'>> = ({ naviga
         </View>
 
         <View style={styles.stage} onLayout={e => setStage({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
-          <Curtain side="left" />
-          <Curtain side="right" />
-          <View style={styles.spotlight} />
-          <View style={styles.floor} />
+          {sw > 0 && lit !== null && (
+            <Animated.Image
+              key={`spot-${lit}`}
+              source={SPOTLIGHT}
+              entering={FadeIn.duration(120)}
+              exiting={FadeOut.duration(250)}
+              pointerEvents="none"
+              resizeMode="stretch"
+              style={[styles.spot, {
+                left: drumX(lit) - drumW * 0.1, width: drumW * 1.2,
+                top: drumTop + drumH * DRUM_BOTTOM - drumW * 2.2 * 0.85, height: drumW * 2.2,
+              }]}
+            />
+          )}
           {sw > 0 && round && round.letters.map((letter, i) => (
             <Drum
               key={`${letter}-${i}`}
               letter={letter}
-              colors={DRUM_COLORS[i % DRUM_COLORS.length]}
+              art={DRUMS[i % DRUMS.length]}
               x={drumX(i)}
               top={drumTop}
               width={drumW}
@@ -188,7 +204,7 @@ export const EchoDrumsScreen: React.FC<BaseScreenProps<'EchoDrums'>> = ({ naviga
           ))}
           {sw > 0 && guideDrum !== undefined && (
             <GuideHand
-              from={{ x: drumX(guideDrum) + drumW / 2, y: drumTop + drumH * 0.22 }}
+              from={{ x: drumX(guideDrum) + drumW * SKIN.cx, y: drumTop + drumH * SKIN.cy }}
               visible={guide.show && phase === 'play' && !banner}
             />
           )}
@@ -196,23 +212,31 @@ export const EchoDrumsScreen: React.FC<BaseScreenProps<'EchoDrums'>> = ({ naviga
       </SafeAreaView>
       <TodayLetterBadge letter={round && patternIndex === 0 && round.letters[round.patterns[0][0]] === todaysLetter() ? todaysLetter() : null} />
       <WinCelebration title={banner} subtitle="You echoed every beat!" color="#A2477A" />
-    </LinearGradient>
+    </View>
   );
 };
 
 const Drum: React.FC<{
-  letter: string; colors: [string, string]; x: number; top: number; width: number; height: number;
+  letter: string; art: (typeof DRUMS)[number]; x: number; top: number; width: number; height: number;
   lit: boolean; hit: number; active: boolean; onPress: () => void;
-}> = ({ letter, colors, x, top, width, height, lit, hit, active, onPress }) => {
+}> = ({ letter, art, x, top, width, height, lit, hit, active, onPress }) => {
   const squash = useSharedValue(1);
   const lift = useSharedValue(0);
+  const [struck, setStruck] = useState(false);
   useEffect(() => {
     if (!hit) return;
     squash.value = withSequence(withTiming(0.9, { duration: 70 }), withSpring(1, { damping: 6 }));
     lift.value = withSequence(withTiming(-height * 0.08, { duration: 90 }), withSpring(0, { damping: 7 }));
+    setStruck(true);
+    const t = setTimeout(() => setStruck(false), 380);
+    return () => clearTimeout(t);
   }, [height, hit, lift, squash]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: lift.value }, { scaleY: squash.value }] }));
-  const skinH = height * 0.34;
+  // Squash from the drum's base so it stays standing on the floor.
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateY: lift.value + height * 0.46 }, { scaleY: squash.value }, { translateY: -height * 0.46 }],
+  }));
+  const playing = lit || struck;
+  const skin = { left: width * (SKIN.cx - SKIN.w / 2), top: height * (SKIN.cy - SKIN.h / 2), width: width * SKIN.w, height: height * SKIN.h };
   return (
     <Animated.View entering={FadeIn.duration(300)} style={[styles.drumWrap, { left: x, top, width, height }, style]}>
       <Pressable
@@ -221,36 +245,21 @@ const Drum: React.FC<{
         accessibilityRole="button"
         accessibilityLabel={`Drum ${letter}`}
         testID={`drum-${letter}`}
-        style={StyleSheet.absoluteFill}
+        style={styles.fill}
       >
-        {/* body */}
-        <View style={[styles.drumBody, { top: skinH * 0.5, borderBottomLeftRadius: width * 0.22, borderBottomRightRadius: width * 0.22, backgroundColor: colors[0], borderColor: colors[1] }]}>
-          <View style={[styles.band, { top: '18%' }]} />
-          <View style={[styles.band, { bottom: '14%' }]} />
-          {/* a friendly face */}
-          <View style={[styles.face, { top: '34%' }]}>
-            <View style={[styles.eye, { width: width * 0.09, height: width * 0.11, borderRadius: width * 0.05 }]} />
-            <View style={[styles.eye, { width: width * 0.09, height: width * 0.11, borderRadius: width * 0.05 }]} />
-          </View>
-          <View style={[styles.smile, { top: '52%', width: width * 0.22, height: width * 0.11, borderBottomLeftRadius: width * 0.11, borderBottomRightRadius: width * 0.11 }]} />
-        </View>
-        {/* skin */}
-        <View style={[styles.skin, { height: skinH, borderRadius: width / 2, borderColor: colors[1] }, lit && styles.skinLit]}>
-          <Text style={[styles.skinLetter, { fontSize: skinH * 0.62, lineHeight: skinH * 0.78, color: colors[1] }]}>{letter}</Text>
+        {/* both poses stay mounted so switching never flickers */}
+        <Image source={art.rest} style={[styles.fill, { opacity: playing ? 0 : 1 }]} resizeMode="contain" fadeDuration={0} />
+        <Image source={art.hit} style={[styles.fill, { opacity: playing ? 1 : 0 }]} resizeMode="contain" fadeDuration={0} />
+        <View pointerEvents="none" style={[styles.skin, skin, { borderRadius: skin.width / 2 }, lit && styles.skinLit]}>
+          <Text style={[styles.skinLetter, { fontSize: skin.height * 0.72, lineHeight: skin.height * 0.9, color: art.ink }]}>{letter}</Text>
         </View>
       </Pressable>
     </Animated.View>
   );
 };
 
-const Curtain: React.FC<{ side: 'left' | 'right' }> = ({ side }) => (
-  <View pointerEvents="none" style={[styles.curtain, side === 'left' ? { left: 0 } : { right: 0 }]}>
-    {[0, 1, 2].map(i => <View key={i} style={[styles.fold, { opacity: i % 2 ? 0.9 : 1 }]} />)}
-  </View>
-);
-
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#5A1530' },
   safe: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12, zIndex: 5 },
   headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -263,23 +272,10 @@ const styles = StyleSheet.create({
   beat: { width: isPad ? 14 : 10, height: isPad ? 14 : 10, borderRadius: 7, backgroundColor: '#E8D9EF' },
   beatOn: { backgroundColor: '#FFB13D' },
   stage: { flex: 1 },
-  curtain: { position: 'absolute', top: -80, bottom: 0, width: '9%', flexDirection: 'row' },
-  fold: { flex: 1, backgroundColor: '#C2304A', borderRightWidth: 2, borderColor: '#8E1F35' },
-  spotlight: {
-    position: 'absolute', left: '22%', right: '22%', bottom: '4%', height: '30%', borderRadius: 999,
-    backgroundColor: 'rgba(255,240,190,0.18)',
-  },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '10%', backgroundColor: '#5A2B23', borderTopWidth: 4, borderColor: '#7A3E2E' },
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  spot: { position: 'absolute', opacity: 0.85 },
   drumWrap: { position: 'absolute' },
-  drumBody: { position: 'absolute', left: 0, right: 0, bottom: 0, borderWidth: 4, overflow: 'hidden', alignItems: 'center' },
-  band: { position: 'absolute', left: 0, right: 0, height: 6, backgroundColor: 'rgba(255,255,255,0.55)' },
-  face: { position: 'absolute', flexDirection: 'row', gap: 18 },
-  eye: { backgroundColor: '#2A1B3D' },
-  smile: { position: 'absolute', borderWidth: 3, borderTopWidth: 0, borderColor: '#2A1B3D' },
-  skin: {
-    position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: '#FFF7E6', borderWidth: 4,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  skinLit: { backgroundColor: '#FFE16B' },
+  skin: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  skinLit: { backgroundColor: 'rgba(255,225,107,0.55)' },
   skinLetter: { fontWeight: '900' },
 });

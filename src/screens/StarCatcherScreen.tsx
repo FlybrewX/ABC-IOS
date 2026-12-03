@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
@@ -24,6 +23,14 @@ import { playLetterSound, playSparkleSound } from '../audio/audio';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { useGameSession } from '../utils/useGameSession';
 import { isPad } from '../utils/device';
+
+const SKY = require('../../assets/images/catcher/catcher-sky.jpg');
+const STAR = require('../../assets/images/catcher/catcher-star.png');
+const BASKET_BACK = require('../../assets/images/catcher/catcher-basket-back.png');
+const BASKET_FRONT = require('../../assets/images/catcher/catcher-basket-front.png');
+// The basket art is 1024 × 576 and the basket itself spans x 6%–94% of it.
+const BASKET_ASPECT = 576 / 1024;
+const BASKET_SPAN = 0.88;
 
 type Star = {
   id: number;
@@ -70,8 +77,10 @@ export const StarCatcherScreen: React.FC<BaseScreenProps<'StarCatcher'>> = ({ na
   const { width: sw, height: sh } = sky;
   const speed = catcherSpeed(level);
   const starSize = Math.round(Math.min(isPad ? 104 : 74, Math.max(54, sh * 0.2)));
+  // basketW is the woven basket's own width; the sprite canvas is a little wider.
   const basketW = Math.round(Math.min(isPad ? 200 : 150, sw * 0.22));
-  const basketH = Math.round(basketW * 0.52);
+  const basketCanvasW = Math.round(basketW / BASKET_SPAN);
+  const basketH = Math.round(basketCanvasW * BASKET_ASPECT);
   const groundH = Math.round(sh * 0.14);
   const basketTop = sh - groundH - basketH * 0.55;
   const target = round?.targets[targetIndex] ?? null;
@@ -248,11 +257,15 @@ export const StarCatcherScreen: React.FC<BaseScreenProps<'StarCatcher'>> = ({ na
     .filter(s => !s.bounce && s.letter === target)
     .sort((a, b) => b.y - a.y)[0];
   const help = () => { playIntro(); guide.replay(); };
+  const hop = useSharedValue(0);
+  useEffect(() => {
+    if (cheerKey) hop.value = withSequence(withTiming(-basketH * 0.2, { duration: 110 }), withTiming(0, { duration: 160 }));
+  }, [basketH, cheerKey, hop]);
 
   return (
-    <LinearGradient colors={['#151447', '#2E2A78', '#5B4AA6']} style={styles.container}>
+    <View style={styles.container}>
+      <Image source={SKY} resizeMode="cover" style={styles.fill} />
       {TWINKLES.map((t, i) => <Twinkle key={i} {...t} />)}
-      <View style={[styles.moon, isPad && styles.moonPad]} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <View style={styles.header}>
           <View style={styles.headerSide}>
@@ -288,11 +301,12 @@ export const StarCatcherScreen: React.FC<BaseScreenProps<'StarCatcher'>> = ({ na
           >
             {sw > 0 && (
               <>
-                <View style={[styles.ground, { height: groundH }]} />
+                {/* back of the basket, then the stars, then its front: a caught star drops in */}
+                <BasketLayer source={BASKET_BACK} x={basketX} top={basketTop} width={basketCanvasW} height={basketH} hop={hop} />
                 {stars.current.map(star => (
                   <FallingStar key={star.id} star={star} size={starSize} />
                 ))}
-                <Basket x={basketX} top={basketTop} width={basketW} height={basketH} cheerKey={cheerKey} />
+                <BasketLayer source={BASKET_FRONT} x={basketX} top={basketTop} width={basketCanvasW} height={basketH} hop={hop} testID="catcher-basket" />
                 <GuideHand
                   from={{ x: basketX, y: basketTop + basketH * 0.5 }}
                   to={guideStar ? { x: guideStar.x, y: basketTop + basketH * 0.5 } : null}
@@ -305,7 +319,7 @@ export const StarCatcherScreen: React.FC<BaseScreenProps<'StarCatcher'>> = ({ na
       </SafeAreaView>
       <TodayLetterBadge letter={target} />
       <WinCelebration title={banner} subtitle="You caught them all!" color="#5B4AA6" />
-    </LinearGradient>
+    </View>
   );
 };
 
@@ -317,25 +331,19 @@ const FallingStar: React.FC<{ star: Star; size: number }> = ({ star, size }) => 
     testID={`catcher-star-${star.letter}`}
   >
     <View style={[styles.trail, { width: size * 0.18, height: size * 0.9, top: -size * 0.75, left: size * 0.41, borderRadius: size * 0.09 }]} />
-    <Ionicons name="star" size={size * 1.08} color="#E89B1E" style={styles.starBack} />
-    <Ionicons name="star" size={size} color="#FFD54A" />
-    <Text style={[styles.starLetter, { fontSize: size * 0.36, lineHeight: size * 0.42, top: size * 0.32 }]}>{star.letter}</Text>
+    <Image source={STAR} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+    {/* the star's blank centre: a circle 44% wide at (50%, 54%) */}
+    <Text style={[styles.starLetter, { fontSize: size * 0.3, lineHeight: size * 0.44, height: size * 0.44, top: size * 0.32, left: 0, right: 0 }]}>{star.letter}</Text>
   </View>
 );
 
-const Basket: React.FC<{ x: number; top: number; width: number; height: number; cheerKey: number }> = ({ x, top, width, height, cheerKey }) => {
-  const hop = useSharedValue(0);
-  useEffect(() => {
-    if (cheerKey) hop.value = withSequence(withTiming(-height * 0.25, { duration: 110 }), withTiming(0, { duration: 160 }));
-  }, [cheerKey, height, hop]);
+const BasketLayer: React.FC<{
+  source: number; x: number; top: number; width: number; height: number; hop: SharedValue<number>; testID?: string;
+}> = ({ source, x, top, width, height, hop, testID }) => {
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: hop.value }] }));
   return (
-    <Animated.View pointerEvents="none" style={[styles.basket, { left: x - width / 2, top, width, height }, style]} testID="catcher-basket">
-      <View style={[styles.basketBody, { borderBottomLeftRadius: height * 0.5, borderBottomRightRadius: height * 0.5 }]}>
-        <View style={[styles.weave, { top: '38%' }]} />
-        <View style={[styles.weave, { top: '66%' }]} />
-      </View>
-      <View style={[styles.basketRim, { height: height * 0.24, borderRadius: height * 0.12 }]} />
+    <Animated.View pointerEvents="none" style={[styles.basket, { left: x - width / 2, top, width, height }, style]} testID={testID}>
+      <Image source={source} style={styles.fill} resizeMode="contain" fadeDuration={0} />
     </Animated.View>
   );
 };
@@ -353,7 +361,8 @@ const Twinkle: React.FC<{ left: `${number}%`; top: `${number}%`; size: number; d
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#26256B' },
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   safe: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12, zIndex: 5 },
   headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -367,25 +376,9 @@ const styles = StyleSheet.create({
   dot: { width: isPad ? 12 : 9, height: isPad ? 12 : 9, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.25)' },
   dotOn: { backgroundColor: '#FFD54A' },
   sky: { flex: 1, overflow: 'hidden' },
-  ground: {
-    position: 'absolute', left: -40, right: -40, bottom: 0, backgroundColor: '#2F5E4E',
-    borderTopLeftRadius: 600, borderTopRightRadius: 600,
-  },
-  moon: {
-    position: 'absolute', top: 70, right: 60, width: 70, height: 70, borderRadius: 35, backgroundColor: '#FFF4C8',
-    shadowColor: '#FFF4C8', shadowOpacity: 0.8, shadowRadius: 24, shadowOffset: { width: 0, height: 0 },
-  },
-  moonPad: { width: 110, height: 110, borderRadius: 55, top: 110, right: 90 },
   twinkle: { position: 'absolute', backgroundColor: '#FFFFFF' },
   star: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  starBack: { position: 'absolute' },
   trail: { position: 'absolute', backgroundColor: 'rgba(255,230,150,0.35)' },
-  starLetter: { position: 'absolute', fontWeight: '900', color: '#4A2D7A' },
-  basket: { position: 'absolute', zIndex: 4 },
-  basketBody: {
-    position: 'absolute', left: '6%', right: '6%', top: '14%', bottom: 0, backgroundColor: '#C98A4B',
-    borderWidth: 3, borderColor: '#8A5A2B', overflow: 'hidden',
-  },
-  weave: { position: 'absolute', left: 0, right: 0, height: 3, backgroundColor: '#A96F38' },
-  basketRim: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: '#E0A15E', borderWidth: 3, borderColor: '#8A5A2B' },
+  starLetter: { position: 'absolute', fontWeight: '900', color: '#4A2D7A', textAlign: 'center' },
+  basket: { position: 'absolute' },
 });
