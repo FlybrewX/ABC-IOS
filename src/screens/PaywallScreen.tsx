@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   ImageBackground,
   Linking,
   Platform,
@@ -10,6 +11,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   ErrorCode,
@@ -34,6 +36,9 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { loadSettings, saveSettings } from '../storage/settings';
 import { hasFullAccess } from '../config/access';
 import { useParentalGate } from '../components/ParentalGate';
+
+const PAYWALL_HERO = require('../../assets/images/ui/paywall-hero.png');
+const UNLOCKED_CELEBRATION = require('../../assets/images/ui/unlocked-celebration.png');
 import {
   getConfiguredUnlockProductIds,
   getPlatformUnlockProductId,
@@ -66,6 +71,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   const isPurchaseConfigured = isUnlockPurchaseConfigured();
   const didAutoRestore = useRef(false);
   const lockedActivity = route?.params?.lockedActivity;
+  const { width, height } = useWindowDimensions();
+  // The hero is 2:1; keep it short on landscape phones so the price stays near the top.
+  const heroWidth = Math.min(600, width - 48, height * 0.42 * 2);
   const processedTransactions = useRef(new Set<string>());
   const purchaseReady =
     isPurchaseConfigured &&
@@ -430,6 +438,10 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.content}>
+            {!isPaid && (
+              <Image source={PAYWALL_HERO} style={{ width: heroWidth, height: heroWidth / 2 }}
+                resizeMode="contain" accessibilityIgnoresInvertColors accessible={false} />
+            )}
             <Text style={styles.emoji}>Grown-Ups Only</Text>
             <Text style={styles.title}>Unlock All 8 Games</Text>
             <Text style={styles.subtitle}>
@@ -456,7 +468,8 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             <View style={styles.purchaseContainer}>
               {isPaid ? (
                 <View style={styles.alreadyUnlocked}>
-                  <Ionicons name="sparkles" size={28} color={colors.primary} />
+                  <Image source={UNLOCKED_CELEBRATION} style={styles.celebrationImage}
+                    resizeMode="contain" accessible={false} />
                   <Text style={styles.alreadyUnlockedText}>Everything is unlocked!</Text>
                   <Text style={styles.alreadyUnlockedSubtext}>
                     Enjoy the full learning experience.
@@ -691,6 +704,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.textLight,
   },
+  celebrationImage: { width: 140, height: 140 },
   alreadyUnlocked: {
     backgroundColor: colors.primary + '10',
     borderRadius: 16,

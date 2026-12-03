@@ -1,16 +1,15 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Image, StyleSheet, View } from 'react-native';
+import { LOCK_BADGE_IMAGE } from '../data/stickerImages';
 
-// Padlock shown on locked activities. Swap the icon for assets/images/ui/lock-badge.png
-// once that artwork exists.
+// Golden padlock shown on locked activities.
 export const LockBadge: React.FC<{ size: number }> = ({ size }) => (
   <View
     pointerEvents="none"
-    style={[styles.badge, { width: size, height: size, borderRadius: size / 2 }]}
+    style={[styles.badge, { width: size, height: size }]}
     accessible={false}
   >
-    <Ionicons name="lock-closed" size={size * 0.55} color="#7A4B00" />
+    <Image source={LOCK_BADGE_IMAGE} style={{ width: size, height: size }} resizeMode="contain" />
   </View>
 );
 
@@ -21,9 +20,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFD34D',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,

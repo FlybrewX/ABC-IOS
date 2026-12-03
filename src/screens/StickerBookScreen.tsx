@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image, ImageBackground, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { STICKER_BOOK_BACKGROUND, STICKER_IMAGES, STICKER_SLOT_IMAGE } from '../data/stickerImages';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -36,7 +36,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
   const nextStage = PET_STAGES[stage.level + 1];
 
   return (
-    <LinearGradient colors={['#FFF4D6', '#FFE0EC']} style={styles.container}>
+    <ImageBackground source={STICKER_BOOK_BACKGROUND} style={styles.container} resizeMode="cover">
       <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom', 'top']}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.back}
@@ -78,10 +78,10 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
                 >
                   {earned ? (
                     <Bouncy active={picked === sticker.id}>
-                      <Text style={{ fontSize: slot * 0.5 }}>{sticker.emoji}</Text>
+                      <Image source={STICKER_IMAGES[sticker.id]} style={{ width: slot * 0.72, height: slot * 0.72 }} resizeMode="contain" />
                     </Bouncy>
                   ) : (
-                    <Text style={[styles.mystery, { fontSize: slot * 0.36 }]}>{locked ? '🔒' : '?'}</Text>
+                    <Image source={STICKER_SLOT_IMAGE} style={{ width: slot * 0.72, height: slot * 0.72, opacity: locked ? 0.45 : 1 }} resizeMode="contain" />
                   )}
                   <Text style={styles.slotLabel} numberOfLines={2}>
                     {earned ? sticker.label : picked === sticker.id ? sticker.hint : ''}
@@ -92,7 +92,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
           </View>
         </ScrollView>
       </SafeAreaView>
-    </LinearGradient>
+    </ImageBackground>
   );
 };
 
@@ -135,7 +135,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' },
   slot: { borderRadius: 22, alignItems: 'center', justifyContent: 'center', padding: 4 },
   slotEarned: { backgroundColor: '#FFFFFF', borderWidth: 4, borderColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
-  slotEmpty: { borderWidth: 3, borderStyle: 'dashed', borderColor: '#C9B6E4', backgroundColor: '#FFFFFF66' },
-  mystery: { color: '#C9B6E4', fontWeight: '900' },
+  slotEmpty: { backgroundColor: '#FFFFFF55' },
   slotLabel: { fontSize: 11, fontWeight: '700', color: '#59417C', textAlign: 'center' },
 });

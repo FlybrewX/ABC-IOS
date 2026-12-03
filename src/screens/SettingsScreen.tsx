@@ -9,6 +9,7 @@ import {
   Linking,
   Alert,
   TextInput,
+  Image,
 } from 'react-native';
 import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -362,9 +363,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
                 {!fullAccess && (
                   <>
                     <TouchableOpacity
-                      style={[styles.primaryActionButton, { marginTop: spacing.md }]}
+                      style={[styles.primaryActionButton, styles.unlockButton, { marginTop: spacing.md }]}
                       onPress={handlePurchase}
                     >
+                      <Image source={require('../../assets/images/ui/unlock-key.png')} style={styles.unlockKey} resizeMode="contain" />
                       <Text style={styles.primaryActionButtonText}>Unlock All Games</Text>
                     </TouchableOpacity>
                     
@@ -540,6 +542,8 @@ const styles = StyleSheet.create({
     minWidth: 130, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
     borderWidth: 1, borderColor: '#D5DCE3', fontSize: 16, color: colors.text, backgroundColor: '#FFFFFF',
   },
+  unlockButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  unlockKey: { width: 28, height: 28 },
   resetLink: { color: colors.danger, fontWeight: '700', fontSize: 15, paddingHorizontal: 8, paddingVertical: 6 },
   section: {
     backgroundColor: colors.surface,

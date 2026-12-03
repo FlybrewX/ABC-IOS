@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { STICKER_IMAGES } from '../data/stickerImages';
 import * as Haptics from 'expo-haptics';
 import Animated, {
   Easing,
@@ -17,7 +18,7 @@ import type { WinResult } from '../data/rewards';
 // Mounted once in App.tsx, above every screen. Games only call celebrateWin(); this
 // shows what was earned. It never takes touches, so it cannot block a game.
 
-type Card = { key: number; emoji: string; title: string; subtitle: string };
+type Card = { key: number; emoji: string; image?: ImageSourcePropType; title: string; subtitle: string };
 
 const PARADE = ['🦁', '🐘', '🦒', '🐼', '🐸', '🦊', '🐧', '🐢'];
 const START_DELAY = 1200; // let the game's own win animation begin first
@@ -36,6 +37,7 @@ export const RewardOverlay: React.FC = () => {
         ...result.newStickers.map(sticker => ({
           key: ++counter.current,
           emoji: sticker.emoji,
+          image: STICKER_IMAGES[sticker.id],
           title: 'New sticker!',
           subtitle: `${sticker.label} is in your sticker book`,
         })),
@@ -89,7 +91,11 @@ const RewardCard: React.FC<{ card: Card }> = ({ card }) => {
   return (
     <Animated.View style={[styles.card, cardStyle]} accessibilityLiveRegion="polite" accessible
       accessibilityLabel={`${card.title} ${card.subtitle}`}>
-      <Animated.Text style={[styles.cardEmoji, emojiStyle]}>{card.emoji}</Animated.Text>
+      {card.image ? (
+        <Animated.Image source={card.image} style={[styles.cardImage, emojiStyle]} resizeMode="contain" />
+      ) : (
+        <Animated.Text style={[styles.cardEmoji, emojiStyle]}>{card.emoji}</Animated.Text>
+      )}
       <View>
         <Text style={styles.cardTitle}>{card.title}</Text>
         <Text style={styles.cardSubtitle}>{card.subtitle}</Text>
@@ -144,6 +150,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   cardEmoji: { fontSize: 40 },
+  cardImage: { width: 56, height: 56 },
   cardTitle: { fontSize: 18, fontWeight: '900', color: '#59417C' },
   cardSubtitle: { fontSize: 13, fontWeight: '600', color: '#7F8C8D' },
   parade: { position: 'absolute', bottom: 12, left: 0, flexDirection: 'row', gap: 8 },
