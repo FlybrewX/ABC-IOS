@@ -55,7 +55,7 @@ Also new:
 - Brighter celebrations when a game is won.
 - Kids can no longer swipe out of a game by accident.
 
-## Description (about 2,450 / 4,000)
+## Description (2,183 / 4,000)
 
 Little fingers, big discoveries. ABC Touch and Move brings letters and colors to life through touch, sound and play.
 
