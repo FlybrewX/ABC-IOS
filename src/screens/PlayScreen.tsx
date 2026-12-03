@@ -6,6 +6,7 @@ import {
   Dimensions,
   ScrollView,
   ImageBackground,
+  Image,
   TouchableOpacity,
   Modal,
   Alert,
@@ -43,6 +44,7 @@ const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 import { celebrateWin } from '../storage/progress';
+import { LETTER_IMAGES } from '../data/letterImages';
 
 // Initial layout values for StyleSheet (static)
 const width = SCREEN_WIDTH;
@@ -119,6 +121,11 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const horizontalGaps = 12 * (isPad ? 12 : 4); // Increased from 8/2 to 12/4
   const totalPadding = isPad ? 120 : 40; // Conservative padding to prevent wrapping
   const TARGET_SIZE = Math.min(isPad ? 86 : 54, Math.floor((safeWidth - totalPadding - horizontalGaps) / 13));
+  // A placed slot shows the picture and the letter; the word only where there is room for it.
+  const SLOT_HEIGHT = TARGET_SIZE + (isPad ? 15 : 10);
+  const showPlacedWord = SLOT_HEIGHT >= 80;
+  const placedPictureSize = Math.round(SLOT_HEIGHT * (showPlacedWord ? 0.42 : 0.48));
+  const placedLetterSize = Math.round(SLOT_HEIGHT * (showPlacedWord ? 0.28 : 0.33));
   const LETTER_SIZE = isPad ? Math.floor(TARGET_SIZE * 0.8) : Math.max(20, Math.min(48, TARGET_SIZE - 6));
 
   const [placedLetters, setPlacedLetters] = useState<string[]>([]);
@@ -868,11 +875,28 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
                       }}
                       activeOpacity={0.7}
                     >
-                      <Text style={styles.emojiText}>{item.emoji}</Text>
-                      <Text style={[styles.targetText, styles.targetTextVisible, { color: letterColor }]}>
-                        {true ? letter : letter.toLowerCase()}
+                      {LETTER_IMAGES[letter] ? (
+                        <Image
+                          source={LETTER_IMAGES[letter]}
+                          style={{ width: placedPictureSize, height: placedPictureSize }}
+                          resizeMode="contain"
+                          accessible={false}
+                        />
+                      ) : (
+                        <Text style={{ fontSize: Math.round(placedPictureSize * 0.8), lineHeight: placedPictureSize }}>{item.emoji}</Text>
+                      )}
+                      <Text
+                        style={[
+                          styles.targetText,
+                          styles.targetTextVisible,
+                          { color: letterColor, fontSize: placedLetterSize, lineHeight: Math.round(placedLetterSize * 1.15) },
+                        ]}
+                      >
+                        {letter}
                       </Text>
-                      <Text style={styles.wordText}>{item.word}</Text>
+                      {showPlacedWord ? (
+                        <Text style={styles.wordText} numberOfLines={1} adjustsFontSizeToFit>{item.word}</Text>
+                      ) : null}
                     </TouchableOpacity>
                   ) : (
                     <Text style={[
@@ -1129,14 +1153,12 @@ const styles = StyleSheet.create({
     fontSize: isPad ? 32 : 20,
     fontWeight: '700',
   },
-  emojiText: {
-    fontSize: isPad ? 32 : 16,
-    marginBottom: -2,
-  },
   wordText: {
-    fontSize: isPad ? 14 : 8,
+    fontSize: isPad ? 13 : 8,
+    lineHeight: isPad ? 15 : 10,
     fontWeight: '700',
-    marginTop: -1,
+    color: colors.text,
+    maxWidth: '94%',
   },
   scatteredLetter: {
     position: 'absolute',
