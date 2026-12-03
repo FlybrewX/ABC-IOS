@@ -170,6 +170,7 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
   });
 
   const letterColor = isVowel ? '#FF6B6B' : '#4D96FF';
+  const [face, edge] = tileColors(letter);
 
   return (
     <GestureDetector gesture={composedGesture}>
@@ -190,9 +191,10 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
               width: size,
               height: size,
               borderRadius: size / 4,
-              backgroundColor: isPlaced ? '#FFF' : colors.letterBg,
-              borderColor: isPlaced ? letterColor : 'transparent',
+              backgroundColor: isPlaced ? '#FFF' : face,
+              borderColor: isPlaced ? letterColor : edge,
               borderWidth: isPlaced ? 2 : 0,
+              borderBottomWidth: isPlaced ? 2 : Math.max(3, Math.round(size * 0.07)),
             },
           ]}
         >
@@ -201,8 +203,9 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
               styles.letterText,
               {
                 fontSize: size * 0.6,
-                color: isPlaced ? letterColor : colors.letterText,
+                color: isPlaced ? letterColor : '#FFFFFF',
               },
+              !isPlaced && styles.letterTextOnTile,
             ]}
           >
             {isUppercase ? letter.toUpperCase() : letter.toLowerCase()}
@@ -212,6 +215,18 @@ export const DraggableLetter: React.FC<DraggableLetterProps> = ({
     </GestureDetector>
   );
 };
+
+// Glossy tile colours: [face, darker bottom edge]. Each letter always gets the same colour.
+const TILE_COLORS: [string, string][] = [
+  ['#FF6B7F', '#D94A60'],
+  ['#4FA8FF', '#2C7FD6'],
+  ['#FFB13D', '#DB8A12'],
+  ['#3FCB8E', '#24A06C'],
+  ['#A07CFF', '#7756DB'],
+  ['#FF8A4C', '#DB6726'],
+];
+export const tileColors = (letter: string): [string, string] =>
+  TILE_COLORS[(letter.toUpperCase().charCodeAt(0) - 65 + TILE_COLORS.length) % TILE_COLORS.length];
 
 const styles = StyleSheet.create({
   container: {
@@ -231,5 +246,11 @@ const styles = StyleSheet.create({
   letterText: {
     color: colors.letterText,
     ...typography.h1,
+  },
+  letterTextOnTile: {
+    fontWeight: '900',
+    textShadowColor: 'rgba(0,0,0,0.25)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3,
   },
 });

@@ -40,6 +40,13 @@ import { PrimaryButton } from '../components/PrimaryButton';
 const BACKGROUND = require('../../assets/images/background.png');
 const MATCH_COUNT = 4;
 const WIN_TARGET = 10;
+// One bright colour per letter lane: [face, darker edge].
+const LANE_COLORS: [string, string][] = [
+  ['#FF7A8A', '#D9506A'],
+  ['#4FB3FF', '#2B86D1'],
+  ['#FFB23F', '#E08A12'],
+  ['#9B7BFF', '#7254D9'],
+];
 
 type RoundItem = {
   id: string;
@@ -104,6 +111,23 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
   const columnsOffset = useRef({ x: 0, y: 0 });
   const leftColOffset = useRef({ x: 0, y: 0 });
   const rightColOffset = useRef({ x: 0, y: 0 });
+  // Card rects relative to their own column. letterCoords/imageCoords (board space) are rebuilt
+  // from these whenever any column or card moves, so they never go stale when the board re-centres.
+  const letterLocal = useRef<Record<string, { x: number; y: number; w: number; h: number }>>({});
+  const imageLocal = useRef<Record<string, { x: number; y: number; w: number; h: number }>>({});
+  const rebuildCoords = useCallback(() => {
+    const toBoard = (
+      local: Record<string, { x: number; y: number; w: number; h: number }>,
+      col: { x: number; y: number },
+    ) => Object.fromEntries(Object.entries(local).map(([k, r]) => [k, {
+      x: r.x + col.x + columnsOffset.current.x,
+      y: r.y + col.y + columnsOffset.current.y,
+      w: r.w,
+      h: r.h,
+    }]));
+    letterCoords.current = toBoard(letterLocal.current, leftColOffset.current);
+    imageCoords.current = toBoard(imageLocal.current, rightColOffset.current);
+  }, []);
   const roundItemIdRef = useRef(0);
 
   const activeLineProps = useAnimatedProps(() => ({
@@ -121,16 +145,25 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
   const insets = useSafeAreaInsets();
   const horizontalInset = Math.max(insets.left, insets.right);
 
-  const boardWidth = isPad
-    ? Math.min(width * 0.92, 1120)
-    : Math.max(0, width - horizontalInset * 2);
-  const boardHeight = isPad
-    ? Math.min(height * 0.76, 620)
-    : isCompactLandscape
-      ? height - 80
-      : height - 160;
-  const cardHeight = isPad ? 112 : isCompactLandscape ? 48 : 48;
-  const imageSize = isPad ? 78 : isCompactLandscape ? 30 : 32;
+  // The board fills the space under the header; the four lanes share its height so the
+  // pictures are as big as the screen allows (phones and iPads alike).
+  const [areaHeight, setAreaHeight] = useState(0);
+  const boardPadV = isPad ? spacing.lg : spacing.sm;
+  const statsHeight = isPad ? 40 : 28;
+  const rowGap = isPad ? spacing.md : spacing.sm;
+  const boardHeight = Math.max(0, (areaHeight || height * 0.7) - (isPad ? spacing.lg : spacing.sm));
+  const cardHeight = Math.max(40, Math.min(
+    isPad ? 150 : 100,
+    Math.floor((boardHeight - boardPadV * 2 - statsHeight - rowGap * MATCH_COUNT) / MATCH_COUNT),
+  ));
+  const imageSize = Math.round(cardHeight * 0.82);
+  const letterFontSize = Math.round(cardHeight * 0.6);
+  const boardWidth = Math.max(0, Math.min(
+    width - horizontalInset * 2 - (isPad ? spacing.xxl * 2 : spacing.md * 2),
+    isPad ? 960 : 760,
+  ));
+  const letterColumnWidth = Math.round(Math.min(cardHeight * 1.6, boardWidth * 0.3));
+  const imageColumnWidth = Math.round(Math.min(cardHeight * 2.1, boardWidth * 0.36));
 
   const clearTimeoutRef = useCallback((ref: React.MutableRefObject<ReturnType<typeof setTimeout> | null>) => {
     if (ref.current) {
@@ -164,6 +197,8 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
     setMatchedLines([]);
     letterCoords.current = {};
     imageCoords.current = {};
+    letterLocal.current = {};
+    imageLocal.current = {};
   }, []);
 
   const resetGame = useCallback(() => {
@@ -480,7 +515,10 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
             </View>
           </View>
 
-          <View style={[styles.content, isCompactLandscape && styles.contentCompact]}>
+          <View
+            style={[styles.content, isCompactLandscape && styles.contentCompact]}
+            onLayout={(e) => setAreaHeight(Math.round(e.nativeEvent.layout.height))}
+          >
             <ScrollView
               style={styles.boardScroll}
               contentContainerStyle={[
@@ -496,7 +534,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                 style={[
                   styles.board,
                   isCompactLandscape && styles.boardCompact,
-                  { width: boardWidth, minHeight: boardHeight },
+                  { width: boardWidth, minHeight: boardHeight, paddingVertical: boardPadV },
                 ]}
               >
               {/* SVG Connector Layer */}
@@ -542,15 +580,12 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                 </Animated.View>
               ) : null}
 
-              <View style={[styles.topStats, isCompactLandscape && styles.topStatsCompact]}>
+              <View style={[styles.topStats, { height: statsHeight }]}>
                 <View style={[styles.tipPill, isCompactLandscape && styles.tipPillCompact]}>
                   <Text style={[styles.tipPillText, isCompactLandscape && styles.tipPillTextCompact]}>
-                    {gameComplete ? 'Complete' : `${unmatchedCount} matches left this round`}
+                    {gameComplete ? 'All done!' : unmatchedCount === 1 ? '1 more to match' : `${unmatchedCount} to match`}
                   </Text>
                 </View>
-                <Text style={[styles.centerHint, isCompactLandscape && styles.centerHintCompact]}>
-                  {selectedLetter ? `Selected: ${selectedLetter}` : 'Choose a letter lane'}
-                </Text>
               </View>
 
               {!letters.length || !images.length ? (
@@ -563,16 +598,19 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                   style={[styles.columns, isCompactLandscape && styles.columnsCompact]}
                   onLayout={(e) => {
                     columnsOffset.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
+                    rebuildCoords();
+                    setTutorialTick(t => t + 1);
                   }}
                 >
                 <View 
-                  style={[styles.column, isCompactLandscape && styles.columnCompact]}
+                  style={[styles.column, { width: letterColumnWidth, rowGap }]}
                   onLayout={(e) => {
                     leftColOffset.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
+                    rebuildCoords();
                   }}
                 >
-                  <Text style={[styles.columnTitle, isCompactLandscape && styles.columnTitleCompact]}>Letters</Text>
-                  {letters.map(item => {
+                  {letters.map((item, index) => {
+                    const [laneColor, laneEdge] = LANE_COLORS[index % LANE_COLORS.length];
                     const isMatched = matchedLetters.includes(item.letter);
                     const isSelected = selectedLetter === item.letter;
                     const isWrong = wrongLetterCard === item.letter;
@@ -582,35 +620,34 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                         key={item.id}
                         style={[
                           styles.letterCard,
-                          isCompactLandscape && styles.letterCardCompact,
-                          { minHeight: cardHeight },
-                          isSelected && styles.selectedCard,
-                          isMatched && styles.matchedCard,
-                          isWrong && styles.wrongCard,
+                          { height: cardHeight, backgroundColor: laneColor, borderColor: laneEdge },
+                          isSelected && styles.selectedLetterCard,
+                          isMatched && styles.matchedLetterCard,
+                          isWrong && styles.wrongLetterCard,
                         ]}
                         onLayout={(e) => {
                           const { x, y, width: w, height: h } = e.nativeEvent.layout;
-                          letterCoords.current[item.letter] = { 
-                            x: x + leftColOffset.current.x + columnsOffset.current.x, 
-                            y: y + leftColOffset.current.y + columnsOffset.current.y, 
-                            w, 
-                            h 
-                          };
+                          letterLocal.current[item.letter] = { x, y, w, h };
+                          rebuildCoords();
                         }}
                       >
-                        <Text style={[styles.letterText, isCompactLandscape && styles.letterTextCompact]}>{item.letter}</Text>
+                        <Text style={[styles.letterText, { fontSize: letterFontSize, lineHeight: Math.round(letterFontSize * 1.15) }]}>
+                          {item.letter}
+                        </Text>
+                        {isMatched ? <Text style={styles.matchedTick}>✓</Text> : null}
                       </View>
                     );
                   })}
                 </View>
 
                 <View 
-                  style={[styles.column, isCompactLandscape && styles.columnCompact]}
+                  style={[styles.column, { width: imageColumnWidth, rowGap }]}
                   onLayout={(e) => {
                     rightColOffset.current = { x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y };
+                    rebuildCoords();
+                    setTutorialTick(t => t + 1);
                   }}
                 >
-                  <Text style={[styles.columnTitle, isCompactLandscape && styles.columnTitleCompact]}>Pictures</Text>
                   {images.map(item => {
                     const isMatched = matchedLetters.includes(item.letter);
                     const isWrong = wrongImageLetter === item.letter;
@@ -622,8 +659,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                         key={item.id}
                         style={[
                           styles.imageCard,
-                          isCompactLandscape && styles.imageCardCompact,
-                          { minHeight: cardHeight },
+                          { height: cardHeight },
                           isHovered && styles.targetCard,
                           isMatched && styles.matchedCard,
                           isWrong && styles.wrongCard,
@@ -631,12 +667,8 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                         ]}
                         onLayout={(e) => {
                           const { x, y, width: w, height: h } = e.nativeEvent.layout;
-                          imageCoords.current[item.letter] = { 
-                            x: x + rightColOffset.current.x + columnsOffset.current.x, 
-                            y: y + rightColOffset.current.y + columnsOffset.current.y, 
-                            w, 
-                            h 
-                          };
+                          imageLocal.current[item.letter] = { x, y, w, h };
+                          rebuildCoords();
                         }}
                       >
                         <Image source={LETTER_IMAGES[item.letter]} style={[styles.image, { width: imageSize, height: imageSize }]} resizeMode="contain" />
@@ -647,13 +679,6 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                 </View>
               )}
 
-              {!gameComplete ? (
-                <View style={[styles.footerNote, isCompactLandscape && styles.footerNoteCompact]}>
-                  <Text style={[styles.footerNoteText, isCompactLandscape && styles.footerNoteTextCompact]}>
-                    Draw a line from the letter to its matching picture!
-                  </Text>
-                </View>
-              ) : null}
               </View>
               </GestureDetector>
             </ScrollView>
@@ -700,7 +725,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    backgroundColor: 'rgba(255,255,255,0.35)',
   },
   safeArea: {
     flex: 1,
@@ -788,12 +813,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: isPad ? spacing.lg : 0,
-    paddingBottom: isPad ? spacing.xl : 0,
+    paddingTop: isPad ? spacing.md : spacing.xs,
+    paddingBottom: isPad ? spacing.lg : spacing.sm,
   },
   contentCompact: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
   },
   boardScroll: {
     flex: 1,
@@ -802,78 +826,63 @@ const styles = StyleSheet.create({
   boardScrollContent: {
     flexGrow: 1,
     alignItems: 'center',
-    justifyContent: isPad ? 'center' : 'flex-start',
+    justifyContent: 'center',
   },
   boardScrollContentCompact: {
-    paddingVertical: spacing.sm,
+    paddingVertical: 0,
   },
   board: {
-    borderRadius: isPad ? 32 : 0,
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    paddingHorizontal: isPad ? spacing.xxl : spacing.sm,
-    paddingVertical: isPad ? spacing.xl : spacing.md,
-    borderWidth: isPad ? 2 : 0,
-    borderColor: '#DCEAF1',
-    shadowColor: '#5B6C7A',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: isPad ? 0.12 : 0,
-    shadowRadius: 20,
-    elevation: isPad ? 8 : 0,
+    borderRadius: isPad ? 36 : 26,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    paddingHorizontal: isPad ? spacing.xxl : spacing.lg,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.95)',
+    justifyContent: 'center',
+    shadowColor: '#3D5A80',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 8,
   },
   boardCompact: {
-    borderRadius: 24,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    borderRadius: 22,
   },
   topStats: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
-  },
-  topStatsCompact: {
-    gap: spacing.sm,
-    marginBottom: spacing.xs,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
   },
   tipPill: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: isPad ? 6 : 4,
     borderRadius: 999,
-    backgroundColor: '#E9F8F6',
+    backgroundColor: '#E3F7F5',
+    borderWidth: 2,
+    borderColor: '#BFEAE6',
   },
   tipPillCompact: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 2,
   },
   tipPillText: {
     ...typography.label,
-    color: colors.secondary,
-    fontWeight: '800',
+    color: '#1E8C84',
+    fontWeight: '900',
+    fontSize: isPad ? 18 : 14,
+    lineHeight: isPad ? 22 : 17,
   },
   tipPillTextCompact: {
     fontSize: 12,
     lineHeight: 14,
   },
-  centerHint: {
-    ...typography.bodyLarge,
-    flex: 1,
-    textAlign: 'right',
-    color: colors.text,
-    fontWeight: '700',
-  },
-  centerHintCompact: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
   columns: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     width: '100%',
   },
   columnsCompact: {
-    columnGap: spacing.md,
+    columnGap: 0,
   },
   loadingState: {
     minHeight: isPad ? 260 : 220,
@@ -894,25 +903,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   column: {
-    width: isPad ? '32%' : '40%',
-    gap: spacing.sm,
-  },
-  columnCompact: {
-    width: '36%',
-    gap: spacing.sm,
-  },
-  columnTitle: {
-    ...typography.bodyLarge,
-    color: colors.text,
-    fontWeight: '900',
-    marginBottom: spacing.xs,
-    fontSize: isPad ? 20 : 14,
-    lineHeight: isPad ? 24 : 18,
-  },
-  columnTitleCompact: {
-    fontSize: 16,
-    lineHeight: 20,
-    marginBottom: 2,
+    alignItems: 'stretch',
   },
   middleRail: {
     alignItems: 'center',
@@ -933,38 +924,53 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   letterCard: {
-    borderRadius: isPad ? 26 : 18,
-    backgroundColor: '#FFF7D7',
-    borderWidth: isPad ? 3 : 2,
-    borderColor: '#FFD966',
-    paddingHorizontal: isPad ? spacing.lg : spacing.sm,
-    paddingVertical: isPad ? spacing.md : spacing.xs,
+    borderRadius: isPad ? 28 : 20,
+    borderWidth: 0,
+    borderBottomWidth: isPad ? 7 : 5,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  letterCardCompact: {
-    borderRadius: 16,
-    borderWidth: 2,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 3,
   },
   imageCard: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.md,
-    borderRadius: isPad ? 26 : 18,
-    backgroundColor: '#F7FBFD',
-    borderWidth: isPad ? 3 : 2,
-    borderColor: '#D8E7EF',
-    paddingHorizontal: isPad ? spacing.lg : spacing.sm,
-    paddingVertical: isPad ? spacing.md : spacing.xs,
+    borderRadius: isPad ? 28 : 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 3,
+    borderBottomWidth: isPad ? 7 : 5,
+    borderColor: '#DDE8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  imageCardCompact: {
-    borderRadius: 16,
-    borderWidth: 2,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xs,
+  selectedLetterCard: {
+    borderWidth: 4,
+    borderBottomWidth: isPad ? 9 : 7,
+    borderColor: '#FFFFFF',
+    transform: [{ scale: 1.06 }],
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  matchedLetterCard: {
+    opacity: 0.55,
+  },
+  wrongLetterCard: {
+    backgroundColor: colors.danger,
+    borderColor: '#B83227',
+  },
+  matchedTick: {
+    position: 'absolute',
+    top: 2,
+    right: 8,
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
   },
   selectedCard: {
     backgroundColor: '#E8FAF7',
@@ -973,6 +979,7 @@ const styles = StyleSheet.create({
   targetCard: {
     borderColor: colors.secondary,
     backgroundColor: '#EEFDFC',
+    transform: [{ scale: 1.04 }],
   },
   matchedCard: {
     backgroundColor: '#EAF9EE',
@@ -987,14 +994,14 @@ const styles = StyleSheet.create({
     borderColor: colors.success,
   },
   letterText: {
-    fontSize: isPad ? 54 : 24,
-    lineHeight: isPad ? 58 : 28,
     fontWeight: '900',
-    color: colors.text,
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.22)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 3,
   },
   letterTextCompact: {
-    fontSize: isPad ? 46 : 22,
-    lineHeight: isPad ? 50 : 26,
+    color: '#FFFFFF',
   },
   cardHint: {
     ...typography.label,
@@ -1030,26 +1037,6 @@ const styles = StyleSheet.create({
   },
   tutorialHandText: {
     fontSize: 32,
-  },
-  footerNote: {
-    marginTop: spacing.lg,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: '#E5EEF2',
-  },
-  footerNoteCompact: {
-    marginTop: spacing.xs,
-    paddingTop: spacing.xs,
-    borderTopWidth: 0,
-  },
-  footerNoteText: {
-    ...typography.body,
-    color: colors.textLight,
-    textAlign: 'center',
-  },
-  footerNoteTextCompact: {
-    fontSize: 11,
-    lineHeight: 14,
   },
   winOverlay: {
     ...StyleSheet.absoluteFill,
