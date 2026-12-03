@@ -46,6 +46,7 @@ import { NavigationProp, BaseScreenProps } from '../navigation/types';
 import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
 import { touchChunks } from '../data/funModes';
 import { WinCelebration } from '../components/WinCelebration';
+import { TodayLetterBadge } from '../components/TodayLetterBadge';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
@@ -139,6 +140,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const [chunks, setChunks] = useState<string[][] | null>(null);
   const [chunkIndex, setChunkIndex] = useState(0);
   const [chunkBanner, setChunkBanner] = useState<string | null>(null);
+  const [lastPlaced, setLastPlaced] = useState<string | null>(null);
   const chunksRef = useRef<string[][] | null>(null);
   const chunkIndexRef = useRef(0);
   const finishedChunk = useRef(-1);
@@ -539,6 +541,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   const completeLetter = (letterItem: LetterItem) => {
     const { letter } = letterItem;
     recordLetter(letter);
+    setLastPlaced(letter);
     
     setUnplacedLetters(prev => prev.filter(item => item.id !== letterItem.id));
     
@@ -1075,6 +1078,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
         </Animated.View>
       )}
       <WinCelebration title={chunkBanner} subtitle="More letters are coming!" color="#FF6B6B" />
+      <TodayLetterBadge letter={isWinning ? null : lastPlaced} top={isPad ? 230 : 150} />
     </ImageBackground>
   </View>
   );

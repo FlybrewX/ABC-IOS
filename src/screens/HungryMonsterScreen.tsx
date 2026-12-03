@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
@@ -51,13 +52,13 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
 
-  const nextRound = useCallback((lvl: number, index: number, previous: string | null) => {
+  const nextRound = useCallback((lvl: number, index: number, previous: string | null, feature?: string) => {
     busy.current = false;
     setEaten(null);
     setFlying(null);
     setShakes({});
     setHungry(false);
-    setRound(monsterRound(lvl, index, previous));
+    setRound(monsterRound(lvl, index, previous, Math.random, feature));
     setRoundId(id => id + 1);
   }, []);
 
@@ -66,7 +67,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     const start = levelFromWins(wins, MONSTER_MAX_LEVEL);
     setLevel(start);
     setFed(0);
-    nextRound(start, 0, null);
+    nextRound(start, 0, null, todaysLetter());
     return () => {
       timers.current.forEach(clearTimeout);
       timers.current = [];
@@ -266,6 +267,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
           )}
         </View>
       </SafeAreaView>
+      <TodayLetterBadge letter={round?.target} />
       <WinCelebration title={banner} subtitle="The monster is full!" color={palette[1]} />
     </LinearGradient>
   );

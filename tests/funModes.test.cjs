@@ -107,3 +107,18 @@ test('touch & move splits the alphabet into shorter rounds for new players', () 
   for (const w of [0, 1, 5]) assert.equal(plain(m.touchChunks(w)).flat().join(''), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
   assert.deepEqual(plain(m.touchChunks(0))[0], ['A', 'B', 'C', 'D', 'E', 'F']);
 });
+
+test("today's letter can lead every round generator", () => {
+  for (const L of ['A', 'B', 'M', 'Y', 'Z']) {
+    assert.equal(m.monsterRound(1, 0, null, Math.random, L).target, L);
+    assert.ok(plain(m.memoryDeck(3, Math.random, L)).some(c => c.letter === L));
+    for (let level = 1; level <= m.TRAIN_MAX_LEVEL; level++) {
+      const t = plain(m.trainRound(level, Math.random, L));
+      if (L !== 'A') assert.ok(t.gaps.some(g => t.cars[g] === L), `${L} level ${level}: ${t.cars.join('')} gaps ${t.gaps}`);
+      assert.ok(t.gaps.every(g => g > 0));
+      assert.ok(t.choices.length >= t.gaps.length);
+    }
+  }
+  // Without a featured letter the previous target is never repeated.
+  assert.notEqual(m.monsterRound(1, 0, 'Q', Math.random, 'Q').target, 'Q');
+});

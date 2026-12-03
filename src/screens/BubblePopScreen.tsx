@@ -61,6 +61,7 @@ const WIN_TARGET = 10;
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { cheerOnCorrect } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { Confetti } from '../components/WinCelebration';
 
@@ -342,7 +343,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
       loadSettings().then(s => {
         setSettings(s);
         playBackgroundMusic(s.bgMusicEnabled, 'play');
-        const first = getRandomLetter();
+        const first = todaysLetter();
         setTargetLetter(first);
         setUsedLetters([]);
         resetBubbles(first, true);
@@ -404,6 +405,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
             <ScoreBadge value={score} total={WIN_TARGET} compact={isCompactLandscape} label="bubbles popped" />
           </View>
         </SafeAreaView>
+        <TodayLetterBadge letter={isWinning ? null : targetLetter} />
 
         <Animated.View style={[styles.bubbleArea, bubbleAreaShakeStyle]} pointerEvents="box-none">
           {!isWinning && bubbles.map(bubble => (

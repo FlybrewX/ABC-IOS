@@ -56,8 +56,10 @@ export type MonsterRound = {
  * Level 1: 3 letter cookies. Level 2: 4 letter cookies. Level 3: 3 picture cookies.
  * Level 4: 4 cookies, letters and pictures taking turns. `previous` is never asked twice in a row.
  */
-export const monsterRound = (level: number, feedIndex: number, previous: string | null, random: Random = Math.random): MonsterRound => {
-  const target = pickLetters(1, previous ? [previous] : [], random)[0];
+export const monsterRound = (
+  level: number, feedIndex: number, previous: string | null, random: Random = Math.random, feature?: string,
+): MonsterRound => {
+  const target = feature && feature !== previous ? feature : pickLetters(1, previous ? [previous] : [], random)[0];
   const count = level === 1 || level === 3 ? 3 : 4;
   const options = shuffle([target, ...pickLetters(count - 1, [target], random)], random);
   const show = level <= 2 ? 'letter' : level === 3 ? 'picture' : feedIndex % 2 === 0 ? 'letter' : 'picture';
@@ -74,8 +76,8 @@ export const memoryGrid = (pairs: number) => (pairs <= 3 ? { cols: 3, rows: 2 } 
 export type MemoryCard = { id: string; letter: string; kind: 'letter' | 'picture' };
 
 /** One letter card and one picture card per letter, shuffled. */
-export const memoryDeck = (pairs: number, random: Random = Math.random): MemoryCard[] => {
-  const letters = pickLetters(pairs, [], random);
+export const memoryDeck = (pairs: number, random: Random = Math.random, feature?: string): MemoryCard[] => {
+  const letters = feature ? [feature, ...pickLetters(pairs - 1, [feature], random)] : pickLetters(pairs, [], random);
   const cards = letters.flatMap(letter => [
     { id: `${letter}-letter`, letter, kind: 'letter' as const },
     { id: `${letter}-picture`, letter, kind: 'picture' as const },
@@ -106,11 +108,18 @@ const trainShape = (level: number) =>
         : { cars: 6, gaps: 2, choices: 4 };
 
 /** Gaps are never on the first car, so the child always has a letter to count on from. */
-export const trainRound = (level: number, random: Random = Math.random): TrainRound => {
+export const trainRound = (level: number, random: Random = Math.random, feature?: string): TrainRound => {
   const shape = trainShape(level);
-  const start = Math.floor(random() * (ALPHABET.length - shape.cars + 1));
+  const maxStart = ALPHABET.length - shape.cars;
+  const featureAt = feature ? ALPHABET.indexOf(feature) : -1;
+  // With a featured letter, put the train where that letter is one of the gaps (never the first car).
+  const start = featureAt >= 0
+    ? Math.max(0, Math.min(maxStart, featureAt - 1 - Math.floor(random() * (shape.cars - 1))))
+    : Math.floor(random() * (maxStart + 1));
   const cars = ALPHABET.slice(start, start + shape.cars);
-  const gaps = shuffle(Array.from({ length: shape.cars - 1 }, (_, i) => i + 1), random)
+  const forced = featureAt - start >= 1 ? featureAt - start : -1;
+  const others = shuffle(Array.from({ length: shape.cars - 1 }, (_, i) => i + 1).filter(i => i !== forced), random);
+  const gaps = (forced >= 1 ? [forced, ...others] : others)
     .slice(0, shape.gaps)
     .sort((a, b) => a - b);
   const missing = gaps.map(i => cars[i]);

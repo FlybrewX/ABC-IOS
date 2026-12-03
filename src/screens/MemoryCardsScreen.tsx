@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { LETTER_IMAGES } from '../data/letterImages';
@@ -47,12 +48,12 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
 
-  const newDeck = useCallback((lvl: number) => {
+  const newDeck = useCallback((lvl: number, feature?: string) => {
     busy.current = false;
     setOpen([]);
     setMatched([]);
     setWrong([]);
-    setDeck(memoryDeck(memoryPairsForLevel(lvl)));
+    setDeck(memoryDeck(memoryPairsForLevel(lvl), Math.random, feature));
     setDeckId(id => id + 1);
   }, []);
 
@@ -60,7 +61,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
     if (!ready || !isFocused) return;
     const start = levelFromWins(wins, MEMORY_MAX_LEVEL);
     setLevel(start);
-    newDeck(start);
+    newDeck(start, todaysLetter());
     return () => {
       timers.current.forEach(clearTimeout);
       timers.current = [];
@@ -161,6 +162,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
           )}
         </View>
       </SafeAreaView>
+      <TodayLetterBadge letter={open.length ? deck.find(c => c.id === open[open.length - 1])?.letter : null} />
       <WinCelebration title={banner} subtitle="Super memory!" color={'#6A57DB'} />
     </LinearGradient>
   );

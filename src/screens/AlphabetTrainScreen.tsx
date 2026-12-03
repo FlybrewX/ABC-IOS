@@ -15,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { playCheer } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
@@ -48,7 +49,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
 
   const { width: sw, height: sh } = stage;
 
-  const newTrain = useCallback((lvl: number, enterFrom: number) => {
+  const newTrain = useCallback((lvl: number, enterFrom: number, feature?: string) => {
     busy.current = false;
     filledRef.current = [];
     setFilled([]);
@@ -56,7 +57,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     setShakes({});
     setReading(null);
     setHintGap(null);
-    setRound(trainRound(lvl));
+    setRound(trainRound(lvl, Math.random, feature));
     setRoundId(id => id + 1);
     drive.value = -enterFrom;
     drive.value = withTiming(0, { duration: 1200, easing: Easing.out(Easing.cubic) });
@@ -67,7 +68,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     const start = levelFromWins(wins, TRAIN_MAX_LEVEL);
     setLevel(start);
     setDone(0);
-    newTrain(start, sw);
+    newTrain(start, sw, todaysLetter());
     return () => {
       timers.current.forEach(clearTimeout);
       timers.current = [];
@@ -270,6 +271,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
           )}
         </View>
       </SafeAreaView>
+      <TodayLetterBadge letter={round && round.gaps.some(g => round.cars[g] === todaysLetter()) ? todaysLetter() : null} />
       <WinCelebration title={banner} subtitle="All aboard!" color={'#E2553F'} />
     </LinearGradient>
   );

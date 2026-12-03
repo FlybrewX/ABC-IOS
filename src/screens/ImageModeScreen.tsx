@@ -41,6 +41,7 @@ import { getIsCompactLandscape, isPad } from '../utils/device';
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { cheerOnCorrect } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { Confetti } from '../components/WinCelebration';
 
@@ -315,7 +316,8 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
       successTimeout.current = null;
     }
 
-    const nextLetter = getRandomLetter(currentUsed);
+    const today = todaysLetter();
+    const nextLetter = currentUsed.length === 0 && IMAGE_LETTERS.includes(today) ? today : getRandomLetter(currentUsed);
     if (!nextLetter) {
       showWinEffect();
       return;
@@ -658,6 +660,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
             </View>
           </View>
         </SafeAreaView>
+        <TodayLetterBadge letter={isWinning ? null : currentLetter} />
 
         {isWinning && (
           <Animated.View style={[styles.winOverlay, winOverlayStyle]}>

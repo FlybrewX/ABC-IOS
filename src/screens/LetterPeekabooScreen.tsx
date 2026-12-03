@@ -24,6 +24,7 @@ import {
   stopSound,
 } from '../audio/audio';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { PeekabooDoor } from '../components/PeekabooDoor';
 import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { LETTER_IMAGES } from '../data/letterImages';
@@ -73,7 +74,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const reducedMotion = useReducedMotion();
-  const preferredLetter = route.params?.letter;
+  const preferredLetter = route.params?.letter ?? todaysLetter();
   const [screenReader, setScreenReader] = useState(false);
   const [phase, setPhase] = useState<Phase>('intro');
   const [introDone, setIntroDone] = useState(0);
@@ -467,6 +468,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
           </View>
         )}
       </SafeAreaView>
+      <TodayLetterBadge letter={phase === 'complete' ? null : targetLetter} />
     </View>
   );
 };

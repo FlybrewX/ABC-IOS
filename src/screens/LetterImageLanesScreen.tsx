@@ -69,6 +69,7 @@ const getWordForLetter = (letter: string) =>
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { Confetti } from '../components/WinCelebration';
 
@@ -181,8 +182,14 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
     clearTimeoutRef(wrongStateTimeout);
   }, [clearTimeoutRef]);
 
+  const firstBoard = useRef(true);
   const buildRound = useCallback(() => {
-    const roundLetters = shuffle(LETTER_IMAGE_KEYS).slice(0, MATCH_COUNT);
+    const today = todaysLetter();
+    const featureToday = firstBoard.current && LETTER_IMAGE_KEYS.includes(today);
+    firstBoard.current = false;
+    const roundLetters = featureToday
+      ? shuffle([today, ...shuffle(LETTER_IMAGE_KEYS.filter(l => l !== today)).slice(0, MATCH_COUNT - 1)])
+      : shuffle(LETTER_IMAGE_KEYS).slice(0, MATCH_COUNT);
     const roundItems = roundLetters.map((letter, index) => ({
       id: `lane-round-${letter}-${roundItemIdRef.current++}-${index}`,
       letter,
@@ -690,6 +697,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
             </ScrollView>
           </View>
         </SafeAreaView>
+        <TodayLetterBadge letter={selectedLetter} />
 
         {gameComplete ? (
           <View style={styles.winOverlay}>

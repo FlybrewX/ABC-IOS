@@ -47,6 +47,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
 import { lettersWithName } from '../data/rewards';
+import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 type Point = { x: number; y: number };
@@ -63,8 +64,9 @@ const USER_STROKE_WIDTH = isPad ? 20 : 14;
 const TODDLER_WIN_TARGET = 10;
 
 const getRandomGameLetters = (count: number): string[] => {
-  const shuffled = [...ALPHABET].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
+  const today = todaysLetter();
+  const shuffled = [...ALPHABET].filter(l => l !== today).sort(() => Math.random() - 0.5);
+  return [today, ...shuffled].slice(0, count);
 };
 
 const generateLetterGuides = (cx: number, cy: number, size: number): { [key: string]: Point[][] } => {
@@ -797,6 +799,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
             </View>
           </View>
         </SafeAreaView>
+        <TodayLetterBadge letter={isWinning ? null : currentLetter} />
 
         {isWinning && (
           <Animated.View style={[styles.winOverlay, winOverlayStyle]}>
