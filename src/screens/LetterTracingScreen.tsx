@@ -326,9 +326,19 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   const guideStrokeWidth = GUIDE_STROKE_WIDTH * (isCompactLandscape ? 0.96 : 1.18);
   const userStrokeWidth = USER_STROKE_WIDTH * (isCompactLandscape ? 0.94 : 1.2);
   const dotRadius = DOT_RADIUS * (isCompactLandscape ? 1.05 : 1.35);
-  const canvasSize = isCompactLandscape
+  // The tracing pad sits in a coloured frame, with a picture card on its left and the
+  // round's stars on its right when there is room beside it.
+  const frameWidth = isCompactLandscape ? 8 : 12;
+  const canvasSize = (isCompactLandscape
     ? Math.min(safeWidth * 0.5, safeHeight * 0.68)
-    : Math.min(safeWidth * 0.72, safeHeight * 0.85);
+    : Math.min(safeWidth * 0.6, safeHeight * 0.78)) - frameWidth * 2;
+  const sideCardWidth = Math.min(
+    isPad || !isCompactLandscape ? 240 : 170,
+    Math.floor((safeWidth - canvasSize - frameWidth * 2) / 2) - (isCompactLandscape ? 20 : 40),
+  );
+  const showSideCards = width > height && sideCardWidth >= 110;
+  // Two even rows of five stars.
+  const starCell = Math.floor((sideCardWidth - spacing.sm * 2 - 6 - 4 * 4) / 5);
   const centerX = canvasSize / 2;
   const centerY = canvasSize / 2;
 
@@ -591,7 +601,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
               style={isCompactLandscape ? styles.backButtonCompact : styles.backButton}
             />
             <View style={[styles.letterInfo, isCompactLandscape && styles.letterInfoCompact]}>
-              {currentLetterImage ? (
+              {showSideCards ? null : currentLetterImage ? (
                 <Image
                   source={currentLetterImage}
                   style={[styles.letterImage, isCompactLandscape && styles.letterImageCompact]}
@@ -603,7 +613,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
                 </Text>
               )}
               <Text style={[styles.letterLabel, isCompactLandscape && styles.letterLabelCompact]}>
-                {currentLetter} for {letterData.word}
+                {showSideCards ? 'Trace the letter' : `${currentLetter} for ${letterData.word}`}
               </Text>
             </View>
             <View style={[styles.scoreBadge, isCompactLandscape && styles.scoreBadgeCompact]}>
@@ -614,10 +624,47 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
           <View style={[styles.mainContent, isCompactLandscape && styles.mainContentCompact]}>
             <View style={[styles.instructionContainer, isCompactLandscape && styles.instructionContainerCompact]}>
               <Text style={[styles.instruction, isCompactLandscape && styles.instructionCompact]}>
-                {`Follow the yellow loading line! Stroke ${currentStrokeIndex + 1}/${currentGuide.length}`}
+                Follow the yellow line
               </Text>
-              <Text style={styles.skipText}>Skip →</Text>
+              {currentGuide.length > 1 ? (
+                <View style={styles.strokePips} accessibilityLabel={`Line ${currentStrokeIndex + 1} of ${currentGuide.length}`}>
+                  {currentGuide.map((_, idx) => (
+                    <View
+                      key={`pip-${idx}`}
+                      style={[
+                        styles.strokePip,
+                        idx < currentStrokeIndex && styles.strokePipDone,
+                        idx === currentStrokeIndex && { backgroundColor: strokeColor, transform: [{ scale: 1.25 }] },
+                      ]}
+                    />
+                  ))}
+                </View>
+              ) : null}
             </View>
+
+            <View style={styles.stageRow}>
+            {showSideCards ? (
+              <View style={[styles.sideCard, { width: sideCardWidth }]}>
+                {currentLetterImage ? (
+                  <Image
+                    source={currentLetterImage}
+                    style={{ width: sideCardWidth * 0.62, height: sideCardWidth * 0.62 }}
+                    resizeMode="contain"
+                    accessible={false}
+                  />
+                ) : (
+                  <Text style={{ fontSize: sideCardWidth * 0.4 }}>{letterData.emoji}</Text>
+                )}
+                <Text style={[styles.sideLetter, { color: strokeColor, fontSize: Math.round(sideCardWidth * 0.26) }]}>
+                  {currentLetter}
+                </Text>
+                <Text style={[styles.sideWord, { fontSize: Math.max(14, Math.round(sideCardWidth * 0.12)) }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {letterData.word}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={[styles.canvasFrame, { borderColor: strokeColor, borderWidth: frameWidth, borderBottomWidth: frameWidth + 4 }]}>
 
             <GestureDetector gesture={gesture}>
               <View
@@ -712,6 +759,27 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
                 )}
               </View>
             </GestureDetector>
+            </View>
+
+            {showSideCards ? (
+              <View style={[styles.sideCard, { width: sideCardWidth }]} accessibilityLabel={`${score} of ${winTarget} letters traced`}>
+                <View style={[styles.starGrid, { width: starCell * 5 + 4 * 4 }]}>
+                  {Array.from({ length: winTarget }, (_, idx) => (
+                    <Text
+                      key={`star-${idx}`}
+                      style={[
+                        styles.progressStar,
+                        { width: starCell, fontSize: Math.round(starCell * 0.8), lineHeight: Math.round(starCell * 1.1) },
+                        idx >= score && styles.progressStarEmpty,
+                      ]}
+                    >
+                      ⭐
+                    </Text>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            </View>
           </View>
         </SafeAreaView>
 
@@ -764,7 +832,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
   },
   safeArea: {
     flex: 1,
@@ -881,13 +949,72 @@ const styles = StyleSheet.create({
   },
   canvas: {
     backgroundColor: colors.surface,
-    borderRadius: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  canvasFrame: {
+    borderRadius: 30,
+    backgroundColor: colors.surface,
+    shadowColor: '#3D5A80',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 14,
+    elevation: 8,
+  },
+  stageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: isPad ? 40 : 20,
+  },
+  sideCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 26,
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#3D5A80',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
     shadowRadius: 12,
     elevation: 5,
-    overflow: 'hidden',
+  },
+  sideLetter: {
+    fontWeight: '900',
+    marginTop: spacing.xs,
+  },
+  sideWord: {
+    fontWeight: '900',
+    color: colors.text,
+  },
+  starGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  progressStar: {
+    textAlign: 'center',
+  },
+  progressStarEmpty: {
+    opacity: 0.2,
+  },
+  strokePips: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  strokePip: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#D9E2EA',
+  },
+  strokePipDone: {
+    backgroundColor: colors.success,
   },
   successOverlay: {
     ...StyleSheet.absoluteFill,

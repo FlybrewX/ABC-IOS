@@ -383,7 +383,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               activeOpacity={0.7}
             >
               <Text style={[styles.targetLabel, isCompactLandscape && styles.targetLabelCompact]}>Listen and pop:</Text>
-              <Text style={styles.targetLetter}>🔊</Text>
+              <Text style={[styles.targetLetter, isCompactLandscape && styles.targetLetterCompact]}>🔊</Text>
             </TouchableOpacity>
             <View style={[styles.scoreBadge, isCompactLandscape && styles.scoreBadgeCompact]}>
               <Text style={[styles.scoreText, isCompactLandscape && styles.scoreTextCompact]}>{score}/{WIN_TARGET}</Text>
@@ -454,6 +454,16 @@ type WrongBoomItemProps = {
   boom: WrongBoom;
 };
 
+// Soap-bubble tints: translucent fill, brighter rim, and a dark outline colour for the letter.
+const BUBBLE_TINTS = [
+  { fill: 'rgba(255,120,150,0.42)', rim: 'rgba(255,160,185,0.95)', text: '#B0294D' },
+  { fill: 'rgba(90,170,255,0.42)', rim: 'rgba(150,205,255,0.95)', text: '#1F5FAF' },
+  { fill: 'rgba(255,190,60,0.45)', rim: 'rgba(255,215,120,0.95)', text: '#A86400' },
+  { fill: 'rgba(70,200,140,0.42)', rim: 'rgba(140,230,185,0.95)', text: '#167A4E' },
+  { fill: 'rgba(165,120,255,0.42)', rim: 'rgba(200,170,255,0.95)', text: '#5B35B8' },
+];
+const bubbleTint = (letter: string) => BUBBLE_TINTS[(letter.charCodeAt(0) - 65 + BUBBLE_TINTS.length * 10) % BUBBLE_TINTS.length];
+
 const BubbleItem = ({
   bubble,
   yValue,
@@ -465,17 +475,22 @@ const BubbleItem = ({
   }));
 
   if (bubble.isPopped) return null;
+  const tint = bubbleTint(bubble.letter);
 
   return (
     <Animated.View style={[styles.bubbleContainer, animatedStyle]}>
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={() => onPop(bubble)}
-        style={[styles.bubble, { width: bubble.size, height: bubble.size, borderRadius: bubble.size / 2 }]}
+        style={[
+          styles.bubble,
+          { width: bubble.size, height: bubble.size, borderRadius: bubble.size / 2 },
+          { backgroundColor: tint.fill, borderColor: tint.rim, shadowColor: tint.rim },
+        ]}
       >
         <View style={styles.bubbleShineMain} />
         <View style={styles.bubbleShineSecondary} />
-        <Text style={[styles.bubbleText, { fontSize: Math.round(bubble.size * 0.38), lineHeight: Math.round(bubble.size * 0.42) }]}>
+        <Text style={[styles.bubbleText, { fontSize: Math.round(bubble.size * 0.42), lineHeight: Math.round(bubble.size * 0.48), textShadowColor: tint.text }]}>
           {bubble.letter}
         </Text>
       </TouchableOpacity>
@@ -552,12 +567,18 @@ const styles = StyleSheet.create({
   },
   targetContainer: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xs,
-    borderRadius: 20,
-    borderWidth: 2,
+    borderRadius: 24,
+    borderWidth: 3,
+    borderBottomWidth: 6,
     borderColor: colors.primary,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
   },
   targetContainerCompact: {
     paddingHorizontal: spacing.lg,
@@ -575,13 +596,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.7,
   },
   targetLetter: {
-    fontSize: 32,
+    fontSize: isPad ? 44 : 36,
     fontWeight: '900',
     color: colors.primary,
   },
   targetLetterCompact: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 28,
+    lineHeight: 32,
   },
   scoreBadge: {
     backgroundColor: colors.accent,
@@ -623,7 +644,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     backgroundColor: 'rgba(135, 206, 250, 0.45)', // Semi-transparent soap bubble
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: 'rgba(255, 255, 255, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -635,11 +656,11 @@ const styles = StyleSheet.create({
   },
   bubbleShineMain: {
     position: 'absolute',
-    top: '15%',
-    left: '20%',
-    width: '35%',
-    height: '25%',
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    top: '12%',
+    left: '18%',
+    width: '34%',
+    height: '22%',
+    backgroundColor: 'rgba(255, 255, 255, 0.75)',
     borderRadius: 20,
     transform: [{ rotate: '-15deg' }],
   },
@@ -656,9 +677,9 @@ const styles = StyleSheet.create({
     fontSize: isPad ? 44 : 36,
     fontWeight: '900',
     color: '#FFF',
-    textShadowColor: 'rgba(0, 0, 0, 0.2)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.35)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
   winOverlay: {
     ...StyleSheet.absoluteFill,
