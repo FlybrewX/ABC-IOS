@@ -54,6 +54,10 @@ export default function App() {
           <Stack.Navigator
             screenOptions={{
               headerShown: false,
+              // Kids drag letters near the screen edge. iOS treats that as "swipe back"
+              // and drops them out of the game, so leaving is only by the on-screen back button.
+              gestureEnabled: false,
+              fullScreenGestureEnabled: false,
             }}
           >
             <Stack.Screen
