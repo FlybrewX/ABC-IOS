@@ -34,7 +34,7 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { loadSettings, saveSettings } from '../storage/settings';
-import { hasFullAccess, TOTAL_ACTIVITIES } from '../config/access';
+import { hasFullAccess, PAID_ACTIVITY_NAMES, TOTAL_ACTIVITIES } from '../config/access';
 import { useParentalGate } from '../components/ParentalGate';
 
 const PAYWALL_HERO = require('../../assets/images/ui/paywall-hero.png');
@@ -453,7 +453,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             <View style={styles.benefitsCard}>
               <View style={styles.benefitItem}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-                <Text style={styles.benefitText}>Color Closet, Alphabet Bingo, Peekaboo, Picture Match, and Image Lanes</Text>
+                <Text style={styles.benefitText}>
+                  {`${PAID_ACTIVITY_NAMES.length} more games: ${PAID_ACTIVITY_NAMES.slice(0, -1).join(', ')} and ${PAID_ACTIVITY_NAMES[PAID_ACTIVITY_NAMES.length - 1]}`}
+                </Text>
               </View>
               <View style={styles.benefitItem}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
@@ -461,7 +463,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               </View>
               <View style={styles.benefitItem}>
                 <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-                <Text style={styles.benefitText}>Every future activity included</Text>
+                <Text style={styles.benefitText}>Every new game we add is included</Text>
               </View>
             </View>
 

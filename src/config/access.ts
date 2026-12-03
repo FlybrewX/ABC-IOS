@@ -33,6 +33,26 @@ export const TOTAL_ACTIVITIES = ALL_ACTIVITY_IDS.length;
 
 export const FREE_ACTIVITY_IDS: readonly ActivityId[] = ['touch', 'bubble', 'tracing'];
 
+/** What each activity is called on the World Map, for text shown to parents. */
+export const ACTIVITY_NAMES: Record<ActivityId, string> = {
+  touch: 'Touch & Move',
+  image: 'Picture Match',
+  bubble: 'Bubble Pop',
+  tracing: 'Letter Tracing',
+  peekaboo: 'Peekaboo',
+  lanes: 'Image Lanes',
+  dressUp: 'Color Closet',
+  bingo: 'Alphabet Bingo',
+  monster: 'Hungry Monster',
+  memory: 'Memory Cards',
+  train: 'Alphabet Train',
+};
+
+/** The games the purchase opens, in World Map order. */
+export const PAID_ACTIVITY_NAMES: readonly string[] = ALL_ACTIVITY_IDS
+  .filter(id => !FREE_ACTIVITY_IDS.includes(id))
+  .map(id => ACTIVITY_NAMES[id]);
+
 export type AccessState = {
   isPaid: boolean;
   legacyFreeAccess: boolean;

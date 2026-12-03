@@ -46,3 +46,10 @@ test('the shipped iOS build is not old enough to be treated as an early install'
   assert(Number(appJson.expo.ios.buildNumber) >= access.FIRST_PAID_BUILD,
     `app.json buildNumber must be >= FIRST_PAID_BUILD (${access.FIRST_PAID_BUILD}) or every new download unlocks for free`);
 });
+
+test('the paywall names every locked game', () => {
+  const paid = access.ALL_ACTIVITY_IDS.filter(id => access.isActivityLocked(id, locked));
+  assert.equal(access.PAID_ACTIVITY_NAMES.join(), paid.map(id => access.ACTIVITY_NAMES[id]).join());
+  assert.equal(access.PAID_ACTIVITY_NAMES.length, 8);
+  for (const id of access.ALL_ACTIVITY_IDS) assert.ok(access.ACTIVITY_NAMES[id], id);
+});
