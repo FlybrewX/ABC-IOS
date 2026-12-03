@@ -17,6 +17,8 @@ import { LetterPeekabooScreen } from './src/screens/LetterPeekabooScreen';
 import { LetterImageLanesScreen } from './src/screens/LetterImageLanesScreen';
 import { ColorDressUpScreen } from './src/screens/ColorDressUpScreen';
 import { AlphabetBingoScreen } from './src/screens/AlphabetBingoScreen';
+import { StickerBookScreen } from './src/screens/StickerBookScreen';
+import { RewardOverlay } from './src/components/RewardOverlay';
 import { RootStackParamList } from './src/navigation/types';
 import { PAID_UNLOCK_ENABLED } from './src/config/access';
 import { colors } from './src/theme/colors';
@@ -95,6 +97,7 @@ export default function App() {
               name="AlphabetBingo"
               component={AlphabetBingoScreen}
             />
+            <Stack.Screen name="StickerBook" component={StickerBookScreen} />
             {PAID_UNLOCK_ENABLED && (
               <Stack.Screen
                 name="Paywall"
@@ -104,6 +107,7 @@ export default function App() {
             )}
           </Stack.Navigator>
         </NavigationContainer>
+        <RewardOverlay />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

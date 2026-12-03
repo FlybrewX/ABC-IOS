@@ -39,6 +39,7 @@ import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { getIsCompactLandscape, isPad } from '../utils/device';
 import { BaseScreenProps } from '../navigation/types';
+import { celebrateWin } from '../storage/progress';
 
 const IMAGE_LETTERS = LETTER_IMAGE_KEYS;
 const TOTAL_IMAGE_LETTERS = IMAGE_LETTERS.length;
@@ -236,6 +237,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 
   const showWinEffect = useCallback(() => {
     setIsWinning(true);
+    celebrateWin('image');
     setShowPlayAgainButton(false);
     setIsDraggingLetter(false);
     setIsDropTargetActive(false);

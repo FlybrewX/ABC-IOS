@@ -193,6 +193,7 @@ const DoorCard: React.FC<DoorCardProps> = ({
 };
 
 import { BaseScreenProps } from '../navigation/types';
+import { celebrateWin } from '../storage/progress';
 
 export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> = ({ navigation, route }) => {
   const { width, height } = useWindowDimensions();
@@ -520,6 +521,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
     setUsedLetters(nextUsedLetters);
     if (nextScore >= WIN_TARGET) {
       setGameComplete(true);
+      celebrateWin('peekaboo');
       playSparkleSound(soundEnabled);
       return;
     }

@@ -31,8 +31,13 @@ export const shuffleBingo = <T,>(items: readonly T[], random: () => number = Mat
   return shuffled;
 };
 
-export const createBingoRound = (size: BingoSize, mode: BingoMode, random = Math.random): BingoRound => {
-  const letters = shuffleBingo('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), random).slice(0, size * size);
+// `featured` letters (the child's name in name mode) are always on the board.
+export const createBingoRound = (
+  size: BingoSize, mode: BingoMode, random = Math.random, featured: readonly string[] = [],
+): BingoRound => {
+  const must = [...new Set(featured.map(l => l.toUpperCase()).filter(l => /^[A-Z]$/.test(l)))].slice(0, size * size);
+  const others = shuffleBingo('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(l => !must.includes(l)), random);
+  const letters = shuffleBingo([...must, ...others.slice(0, size * size - must.length)], random);
   return {
     size, mode,
     cells: letters.map((letter, index) => ({

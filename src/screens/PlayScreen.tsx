@@ -42,6 +42,7 @@ const HINT_DELAY = 4000; // 4 seconds before showing hint
 const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
+import { celebrateWin } from '../storage/progress';
 
 // Initial layout values for StyleSheet (static)
 const width = SCREEN_WIDTH;
@@ -554,6 +555,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     
     // Reset all win states
     setIsWinning(true);
+    celebrateWin('touch');
     setSongFinished(false);
     setPlayAgainVisible(false);
     setIsWinSongActive(false);

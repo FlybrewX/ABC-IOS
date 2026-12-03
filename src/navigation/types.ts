@@ -15,6 +15,7 @@ export type RootStackParamList = {
   LetterImageLanes: { letter?: string };
   ColorDressUp: undefined;
   AlphabetBingo: undefined;
+  StickerBook: undefined;
   Paywall: { initialAction?: string; parentApprovedRestore?: boolean; lockedActivity?: string } | undefined;
 };
 

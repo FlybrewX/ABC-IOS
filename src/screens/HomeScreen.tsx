@@ -29,10 +29,12 @@ import { typography } from '../theme/typography';
 import { isPad } from '../utils/device';
 import { ALPHABET_DATA } from '../data/letters';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { playBackgroundMusic, getHomeBgPlayer } from '../audio/audio';
+import { playBackgroundMusic, getHomeBgPlayer, playLetterSound } from '../audio/audio';
 import { loadSettings, saveSettings, AppSettings } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { useParentalGate } from '../components/ParentalGate';
+import { loadProgress } from '../storage/progress';
+import { EMPTY_PROGRESS, letterOfTheDay, petStageFor, Progress } from '../data/rewards';
 import { hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
 import { NavigationProp } from '../navigation/types';
 
@@ -112,6 +114,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const decorationPositions = useMemo(() => DECO_LETTERS.slice(0, 8).map(text => ({
     text, x: Math.random(), y: Math.random(), delay: Math.random() * 2000,
   })), []);
+
+  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const todayLetter = letterOfTheDay(new Date());
+  const childName = progress.childName
+    ? progress.childName.charAt(0) + progress.childName.slice(1).toLowerCase()
+    : '';
+
+  useEffect(() => {
+    if (isFocused) loadProgress().then(setProgress);
+  }, [isFocused]);
 
   useEffect(() => {
     if (isFocused) {
@@ -309,7 +321,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             size={isPad ? 'large' : 'small'} variant="primary"
             style={[styles.mainButton, compactLandscape && styles.mainButtonLandscape]} glow />
           <Text style={[styles.mapHint, compactLandscape && styles.mapHintLandscape]} numberOfLines={2}>
-            Tap the island map to explore every learning adventure.
+            {childName ? `Hi, ${childName}! Tap the map for an adventure.` : 'Tap the island map to explore every learning adventure.'}
           </Text>
           {showTrial && settings && (
             <TouchableOpacity style={[styles.trialBadge, compactLandscape && styles.trialBadgeLandscape]}
@@ -351,6 +363,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         ) : (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} testID="home-scroll">{homeContent}</ScrollView>
         )}
+        <View style={[styles.topLeftContainer, { top: insets.top + 8, left: insets.left + 16 }]}>
+          <TouchableOpacity
+            style={[styles.settingsIconBtn, compactLandscape && styles.settingsIconBtnLandscape]}
+            onPress={() => navigation.navigate('StickerBook')}
+            accessibilityRole="button" accessibilityLabel="Sticker book and pet" testID="home-stickers"
+          >
+            <Text style={styles.settingsIconText}>{petStageFor(progress).emoji}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.letterOfDay, compactLandscape && styles.letterOfDayLandscape]}
+            onPress={() => playLetterSound(todayLetter, settings?.soundEnabled ?? true)}
+            accessibilityRole="button" accessibilityLabel={`Letter of the day, ${todayLetter}. Tap to hear it.`} testID="home-letter-of-day"
+          >
+            <Text style={styles.letterOfDayLabel}>TODAY</Text>
+            <Text style={styles.letterOfDayLetter}>{todayLetter}{todayLetter.toLowerCase()}</Text>
+          </TouchableOpacity>
+        </View>
         <View style={[styles.topButtonsContainer, { top: insets.top + 8, right: insets.right + 16 }]}>
           <TouchableOpacity
             style={[styles.settingsIconBtn, compactLandscape && styles.settingsIconBtnLandscape]}
@@ -410,6 +439,13 @@ const styles = StyleSheet.create({
   singAlongEmojiLandscape: { fontSize: 22, lineHeight: 25, marginBottom: 0 },
   singAlongTextLandscape: { fontSize: 24, lineHeight: 27 },
   settingsIconBtnLandscape: { width: 44, height: 44, marginLeft: 0 },
+  letterOfDay: {
+    marginLeft: 10, paddingHorizontal: 12, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)', borderWidth: 2, borderColor: '#FFD34D',
+  },
+  letterOfDayLandscape: { height: 44, paddingHorizontal: 10 },
+  letterOfDayLabel: { fontSize: 9, fontWeight: '900', color: '#B07A00', letterSpacing: 1 },
+  letterOfDayLetter: { fontSize: 20, lineHeight: 24, fontWeight: '900', color: '#59417C' },
   decoText: {
     fontSize: isPad ? 32 : 24,
     fontWeight: '900',
@@ -506,6 +542,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     maxWidth: isPad ? 300 : 220,
   },
+  topLeftContainer: { position: 'absolute', flexDirection: 'row', alignItems: 'center', zIndex: 100 },
   topButtonsContainer: {
     position: 'absolute',
     top: Platform.OS === 'ios' ? (isPad ? 50 : 36) : 20,

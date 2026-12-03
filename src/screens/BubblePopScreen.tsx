@@ -55,6 +55,7 @@ const BUBBLE_COUNT = 4;
 const WIN_TARGET = 10;
 
 import { BaseScreenProps } from '../navigation/types';
+import { celebrateWin } from '../storage/progress';
 
 export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ navigation }) => {
   const { width, height } = useWindowDimensions();
@@ -291,6 +292,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
 
   const showWinEffect = useCallback(() => {
     setIsWinning(true);
+    celebrateWin('bubble');
     setWrongBooms([]);
     playBackgroundMusic(false, 'play');
     

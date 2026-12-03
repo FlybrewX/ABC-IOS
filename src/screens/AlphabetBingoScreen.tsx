@@ -21,6 +21,8 @@ import { loadSettings, saveSettings, type AppSettings } from '../storage/setting
 import type { BaseScreenProps } from '../navigation/types';
 import { BINGO_CELEBRATIONS, chooseBingoCelebration, type BingoCelebration, type BingoCelebrationId } from '../data/bingoCelebration';
 import { BINGO_WIN_TIMING } from '../data/bingoWin';
+import { celebrateWin, loadProgress } from '../storage/progress';
+import { nameLetters } from '../data/rewards';
 
 export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = ({ navigation }) => {
   const { width, height } = useWindowDimensions();
@@ -160,6 +162,12 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
     };
   }, [cancelAudio, send]);
 
+  // Name mode: the child's name letters are always on the board.
+  const childName = useRef('');
+  useEffect(() => {
+    loadProgress().then(progress => { childName.current = progress.childName; });
+  }, []);
+
   const startRound = useCallback((nextSize: BingoSize, nextMode: BingoMode) => {
     cancelAudio();
     setSize(nextSize);
@@ -168,7 +176,7 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
     setAudioUnavailable(false);
     focusedCell.current = 0;
     setSelected(0);
-    commit(createBingoRound(nextSize, nextMode));
+    commit(createBingoRound(nextSize, nextMode, Math.random, nameLetters(childName.current)));
   }, [cancelAudio, commit]);
 
   const start = useCallback(() => startRound(size, mode), [mode, size, startRound]);
@@ -195,6 +203,7 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
     } else {
       setWrongIndex(null);
       if (next.phase === 'won') {
+        celebrateWin('bingo');
         const phrase = chooseBingoCelebration(previousCelebration.current);
         previousCelebration.current = phrase.id;
         setCelebration(phrase);

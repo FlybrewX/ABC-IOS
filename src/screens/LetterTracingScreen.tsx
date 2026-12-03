@@ -40,6 +40,8 @@ import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { BaseScreenProps } from '../navigation/types';
+import { celebrateWin, loadProgress } from '../storage/progress';
+import { lettersWithName } from '../data/rewards';
 
 type Point = { x: number; y: number };
 
@@ -286,7 +288,8 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   const soundEnabled = settings?.soundEnabled ?? true;
 
   const [letterIndex, setLetterIndex] = useState(0);
-  const [gameLetters, setGameLetters] = useState<string[]>(() => getRandomGameLetters(TODDLER_WIN_TARGET));
+  const initialLetters = useRef(getRandomGameLetters(TODDLER_WIN_TARGET));
+  const [gameLetters, setGameLetters] = useState<string[]>(initialLetters.current);
   const [guideProgress, setGuideProgress] = useState(0);
   const [currentStrokeIndex, setCurrentStrokeIndex] = useState(0);
   const [userPaths, setUserPaths] = useState<string[]>([]);
@@ -308,6 +311,17 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   const safeWidth = width - insets.left - insets.right;
   const safeHeight = height - insets.top - insets.bottom;
   const winTarget = TODDLER_WIN_TARGET;
+
+  // Name mode: trace the letters of the child's name first, then random letters.
+  const childName = useRef('');
+  useEffect(() => {
+    loadProgress().then(progress => {
+      childName.current = progress.childName;
+      if (progress.childName) {
+        setGameLetters(current => (current === initialLetters.current ? lettersWithName(progress.childName, winTarget) : current));
+      }
+    });
+  }, [winTarget]);
   const traceTolerance = TODDLER_TRACE_TOLERANCE;
   const guideStrokeWidth = GUIDE_STROKE_WIDTH * (isCompactLandscape ? 0.96 : 1.18);
   const userStrokeWidth = USER_STROKE_WIDTH * (isCompactLandscape ? 0.94 : 1.2);
@@ -519,6 +533,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 
   const showWinEffect = useCallback(() => {
     setIsWinning(true);
+    celebrateWin('tracing');
     playBackgroundMusic(false, 'play');
 
     winScale.value = withSpring(1);
@@ -548,7 +563,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   const handleRestart = () => {
     setIsWinning(false);
     setScore(0);
-    setGameLetters(getRandomGameLetters(winTarget));
+    setGameLetters(childName.current ? lettersWithName(childName.current, winTarget) : getRandomGameLetters(winTarget));
     setLetterIndex(0);
     setHighlightedWinLetter(null);
     winScale.value = 0;

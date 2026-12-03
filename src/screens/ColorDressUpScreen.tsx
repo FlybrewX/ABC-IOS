@@ -14,6 +14,7 @@ import { getDressUpPraise, playDressUpCompletion, playDressUpPraise, playDressUp
 import { AppSettings, loadSettings } from '../storage/settings';
 import { BaseScreenProps } from '../navigation/types';
 import { startDressUpCelebration } from '../utils/dressUpCelebration';
+import { celebrateWin } from '../storage/progress';
 
 type Phase = 'choosing' | 'dressed' | 'complete';
 
@@ -241,6 +242,7 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
       if (!active) return;
       if (roundIndex === rounds.length - 1) {
         setPhase('complete');
+        celebrateWin('dressUp');
         return;
       }
       locked.current = false;

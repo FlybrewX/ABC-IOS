@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
+  TextInput,
 } from 'react-native';
 import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +20,8 @@ import { typography } from '../theme/typography';
 import { saveSettings, AppSettings, DifficultyLevel, DEFAULT_SETTINGS } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { useParentalGate } from '../components/ParentalGate';
+import { loadProgress, resetProgress, setChildName } from '../storage/progress';
+import { cleanChildName, EMPTY_PROGRESS, petStageFor, Progress, STICKERS, totalWins } from '../data/rewards';
 import { playLetterSound } from '../audio/audio';
 import { FREE_ACTIVITY_IDS, hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
 
@@ -32,6 +35,30 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
     route?.params?.initialTab || 'game'
   );
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const [nameDraft, setNameDraft] = useState('');
+
+  useEffect(() => {
+    loadProgress().then(p => {
+      setProgress(p);
+      setNameDraft(p.childName ? p.childName.charAt(0) + p.childName.slice(1).toLowerCase() : '');
+    });
+  }, []);
+
+  const saveName = async () => {
+    const updated = await setChildName(nameDraft);
+    setProgress(updated);
+  };
+
+  const confirmResetProgress = () => {
+    Alert.alert('Start a new sticker book?', "This clears stickers and the pet. The child's name stays.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: async () => {
+        await resetProgress();
+        setProgress(await loadProgress());
+      } },
+    ]);
+  };
   const appVersion = Constants.expoConfig?.version ?? Constants.nativeAppVersion ?? '1.0.0';
   const buildNumber = Constants.nativeBuildVersion ?? Constants.expoConfig?.ios?.buildNumber ?? '';
   const versionLabel = buildNumber ? `${appVersion} (Build ${buildNumber})` : appVersion;
@@ -182,6 +209,50 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
         <ScrollView contentContainerStyle={styles.content}>
           {activeTab === 'game' && (
             <>
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Ionicons name="happy-outline" size={22} color={colors.primary} />
+                  <Text style={styles.sectionTitle}>Your Child</Text>
+                </View>
+                <View style={styles.settingRow}>
+                  <View style={styles.settingLabel}>
+                    <Text style={styles.labelText}>First Name</Text>
+                    <Text style={styles.labelSubtext}>
+                      Games feature these letters. Stored only on this device.
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={nameDraft}
+                    onChangeText={text => setNameDraft(text.replace(/[^A-Za-z]/g, '').slice(0, 10))}
+                    onEndEditing={saveName}
+                    onSubmitEditing={saveName}
+                    placeholder="e.g. Sara"
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    maxLength={10}
+                    returnKeyType="done"
+                    style={styles.nameInput}
+                    accessibilityLabel="Child's first name"
+                  />
+                </View>
+                {!!cleanChildName(nameDraft) && (
+                  <Text style={styles.labelSubtext}>
+                    Name letters: {cleanChildName(nameDraft).split('').join(' ')}
+                  </Text>
+                )}
+                <View style={[styles.settingRow, { marginTop: spacing.sm }]}>
+                  <View style={styles.settingLabel}>
+                    <Text style={styles.labelText}>Progress</Text>
+                    <Text style={styles.labelSubtext}>
+                      {totalWins(progress)} games finished · {STICKERS.filter(s => s.earned(progress)).length} of {STICKERS.length} stickers · pet: {petStageFor(progress).name}
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={confirmResetProgress} accessibilityRole="button">
+                    <Text style={styles.resetLink}>Reset</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="volume-medium-outline" size={22} color={colors.primary} />
@@ -465,6 +536,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
+  nameInput: {
+    minWidth: 130, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
+    borderWidth: 1, borderColor: '#D5DCE3', fontSize: 16, color: colors.text, backgroundColor: '#FFFFFF',
+  },
+  resetLink: { color: colors.danger, fontWeight: '700', fontSize: 15, paddingHorizontal: 8, paddingVertical: 6 },
   section: {
     backgroundColor: colors.surface,
     borderRadius: 16,

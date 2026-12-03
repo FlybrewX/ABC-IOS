@@ -23,6 +23,34 @@ import { loadSettings } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { ActivityId, AccessState, isActivityLocked } from '../config/access';
 import { LockBadge } from '../components/LockBadge';
+import { loadProgress } from '../storage/progress';
+import { EMPTY_PROGRESS, nextAdventure, petStageFor, Progress } from '../data/rewards';
+
+type JourneyMark = { done: boolean; next: boolean; pet: string };
+
+// Finished games get a check; the pet waits on the next adventure.
+const JourneyBadges: React.FC<{ mark: JourneyMark; size: number }> = ({ mark, size }) => {
+  const hop = useSharedValue(0);
+  useEffect(() => {
+    if (mark.next) hop.value = withRepeat(withSequence(withTiming(-6, { duration: 450 }), withTiming(0, { duration: 450 })), -1);
+  }, [hop, mark.next]);
+  const hopStyle = useAnimatedStyle(() => ({ transform: [{ translateY: hop.value }] }));
+  return (
+    <>
+      {mark.done && (
+        <View pointerEvents="none" style={[styles.doneBadge, { width: size * 0.28, height: size * 0.28, borderRadius: size * 0.14 }]}>
+          <Ionicons name="checkmark" size={size * 0.2} color="#FFFFFF" />
+        </View>
+      )}
+      {mark.next && (
+        <Animated.View pointerEvents="none" style={[styles.nextBadge, hopStyle]}>
+          <Text style={{ fontSize: Math.max(18, size * 0.22) }}>{mark.pet}</Text>
+          <Text style={styles.nextText}>Next!</Text>
+        </Animated.View>
+      )}
+    </>
+  );
+};
 import { PrimaryButton } from '../components/PrimaryButton';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
@@ -155,8 +183,9 @@ const BUBBLES: BubbleConfig[] = [
 const FloatingBubble: React.FC<{
   bubble: BubbleConfig;
   locked: boolean;
+  mark: JourneyMark;
   onPress: () => void;
-}> = ({ bubble, locked, onPress }) => {
+}> = ({ bubble, locked, mark, onPress }) => {
   const floatY = useSharedValue(0);
 
   useEffect(() => {
@@ -208,6 +237,9 @@ const FloatingBubble: React.FC<{
           <LockBadge size={Math.round(bubble.size * 0.3)} />
         </View>
       )}
+      <View pointerEvents="none" style={[styles.lockAnchor, { left: 14, width: bubble.size, height: bubble.size }]}>
+        <JourneyBadges mark={mark} size={bubble.size} />
+      </View>
       <View style={styles.bubbleLabel}>
         <Text style={styles.bubbleText}>{bubble.label}</Text>
         <Text style={styles.bubbleHint}>{bubble.description}</Text>
@@ -219,11 +251,12 @@ const FloatingBubble: React.FC<{
 const CompactBubbleCard: React.FC<{
   bubble: BubbleConfig;
   locked: boolean;
+  mark: JourneyMark;
   onPress: () => void;
   bubbleSize: number;
   cardWidth: number;
   cardHeight: number;
-}> = ({ bubble, locked, onPress, bubbleSize, cardWidth, cardHeight }) => (
+}> = ({ bubble, locked, mark, onPress, bubbleSize, cardWidth, cardHeight }) => (
   <TouchableOpacity
     style={[styles.compactCard, { width: cardWidth, height: cardHeight }]}
     onPress={onPress}
@@ -253,6 +286,7 @@ const CompactBubbleCard: React.FC<{
         </ImageBackground>
       </View>
       {locked && <LockBadge size={Math.max(22, Math.round(bubbleSize * 0.36))} />}
+      <JourneyBadges mark={mark} size={bubbleSize} />
     </View>
     <View style={styles.compactLabel}>
       <Text style={styles.compactBubbleTitle} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
@@ -270,6 +304,10 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
   const [gridArea, setGridArea] = useState({ width: 0, height: 0 });
   // Until settings load, show no locks rather than flashing them for unlocked families.
   const [access, setAccess] = useState<AccessState>({ isPaid: true, legacyFreeAccess: true });
+  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const nextId = nextAdventure(progress, id => isActivityLocked(id, access));
+  const pet = petStageFor(progress).emoji;
+  const markFor = (id: ActivityId): JourneyMark => ({ done: (progress.wins[id] ?? 0) > 0, next: id === nextId, pet });
   const grid = getWorldMapGridLayout(
     gridArea.width || width - insets.left - insets.right - 24,
     gridArea.height || height - insets.top - insets.bottom - 72,
@@ -286,6 +324,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
     loadAccessSettings().then(settings => {
       setAccess({ isPaid: settings.isPaid, legacyFreeAccess: settings.legacyFreeAccess });
     });
+    loadProgress().then(setProgress);
   }, [isFocused]);
 
   const handleBubblePress = async (bubble: BubbleConfig) => {
@@ -321,13 +360,16 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                   <Text style={styles.titleCompact}>World Map</Text>
                   <Text style={styles.subtitleCompact} numberOfLines={1} adjustsFontSizeToFit>Touch a bubble to play</Text>
                 </View>
-                <View style={styles.phoneHeaderSpacer} />
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sticker book" testID="world-map-stickers"
+                  onPress={() => navigation.navigate('StickerBook')} style={styles.phoneBackButton}>
+                  <Text style={{ fontSize: 24 }}>{pet}</Text>
+                </TouchableOpacity>
               </View>
               <View style={[styles.compactGrid, { gap: grid.gap }]} testID="world-map-grid"
                 onLayout={({ nativeEvent: { layout } }) => setGridArea(previous =>
                   previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width, height: layout.height })}>
                 {BUBBLES.map(bubble => (
-                  <CompactBubbleCard key={bubble.id} bubble={bubble} locked={isActivityLocked(bubble.id, access)} bubbleSize={grid.bubbleSize}
+                  <CompactBubbleCard key={bubble.id} bubble={bubble} locked={isActivityLocked(bubble.id, access)} mark={markFor(bubble.id)} bubbleSize={grid.bubbleSize}
                     cardWidth={grid.cardWidth} cardHeight={grid.cardHeight} onPress={() => handleBubblePress(bubble)} />
                 ))}
               </View>
@@ -336,7 +378,10 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
             <>
               <Text style={styles.title}>World Map</Text>
               <Text style={styles.subtitle}>Touch any bubble to pick a lesson</Text>
-              <PrimaryButton label="Back to Lobby" onPress={() => navigation.popTo('Home')} size="small" variant="secondary" style={styles.backButton} />
+              <View style={styles.tabletButtons}>
+                <PrimaryButton label="Back to Lobby" onPress={() => navigation.popTo('Home')} size="small" variant="secondary" style={styles.backButton} />
+                <PrimaryButton label={`${pet} Stickers`} onPress={() => navigation.navigate('StickerBook')} size="small" variant="accent" style={styles.backButton} />
+              </View>
               <ScrollView
                 style={styles.mapContainer}
                 contentContainerStyle={styles.mapScroll}
@@ -349,6 +394,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                       key={bubble.id}
                       bubble={bubble}
                       locked={isActivityLocked(bubble.id, access)}
+                      mark={markFor(bubble.id)}
                       onPress={() => handleBubblePress(bubble)}
                     />
                   ))}
@@ -463,6 +509,17 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
   },
+  tabletButtons: { flexDirection: 'row', gap: 12 },
+  doneBadge: {
+    position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#2ECC71', borderWidth: 2, borderColor: '#FFFFFF',
+  },
+  nextBadge: {
+    position: 'absolute', right: -6, top: -10, alignItems: 'center',
+    backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 2, borderColor: '#FFD34D',
+  },
+  nextText: { fontSize: 10, fontWeight: '900', color: '#59417C' },
   lockAnchor: {
     position: 'absolute',
     top: 0,

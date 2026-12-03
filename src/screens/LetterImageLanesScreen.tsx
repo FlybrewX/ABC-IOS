@@ -60,6 +60,7 @@ const getWordForLetter = (letter: string) =>
   ALPHABET_DATA.find(item => item.char === letter)?.word ?? letter;
 
 import { BaseScreenProps } from '../navigation/types';
+import { celebrateWin } from '../storage/progress';
 
 export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'>> = ({ navigation, route }) => {
   const isFocused = useIsFocused();
@@ -315,6 +316,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
 
     if (nextScore >= WIN_TARGET) {
       setGameComplete(true);
+      celebrateWin('lanes');
       setSelectedLetter(null);
       return;
     }
