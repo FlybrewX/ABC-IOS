@@ -156,7 +156,7 @@ const WORD_SOUNDS: { [key: string]: any } = {
   'i': require('../../assets/sounds/icecream.wav'),
   'j': require('../../assets/sounds/jump.wav'),
   'k': require('../../assets/sounds/kite.wav'),
-  'l': require('../../assets/sounds/lamp.wav'),
+  'l': require('../../assets/sounds/lamb.wav'),
   'm': require('../../assets/sounds/moon.wav'),
   'n': require('../../assets/sounds/net.wav'),
   'o': require('../../assets/sounds/owl.wav'),

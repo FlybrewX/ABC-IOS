@@ -9,6 +9,7 @@ import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { DragTile } from '../components/DragTile';
 import { Monster, MonsterEvent } from '../components/Monster';
 import { LETTER_IMAGES } from '../data/letterImages';
+import { ALPHABET_DATA } from '../data/letters';
 import {
   levelFromWins,
   MONSTER_FEEDS_PER_ROUND,
@@ -27,6 +28,7 @@ const PALETTES: [string, string, string][] = [
   ['#C59BFF', '#9567DB', '#EEE1FF'],
   ['#FF9FC0', '#DB6E95', '#FFE0EB'],
 ];
+const WORDS: Record<string, string> = Object.fromEntries(ALPHABET_DATA.map(d => [d.char, d.word]));
 const COOKIE_CHIPS = [[0.2, 0.18], [0.72, 0.22], [0.14, 0.62], [0.78, 0.68], [0.45, 0.84]];
 
 export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = ({ navigation }) => {
@@ -112,7 +114,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     setEvent({ type: 'chomp', id: Date.now() });
     recordLetter(round.target);
     playLetterSound('correct', soundEnabled);
-    later(() => playWordSound(round.target, soundEnabled), 450);
+    later(() => playWordSound(round.target, soundEnabled), 500);
     const nextFed = fed + 1;
     setFed(nextFed);
     if (nextFed >= MONSTER_FEEDS_PER_ROUND) {
@@ -130,7 +132,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
         nextRound(nextLevel, 0, round.target);
       }, 3000);
     } else {
-      later(() => nextRound(level, nextFed, round.target), 1300);
+      later(() => nextRound(level, nextFed, round.target), 2200);
     }
   }, [fed, level, nextRound, round, soundEnabled]);
 
@@ -199,13 +201,27 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                 accessibilityLabel={`The monster wants ${round.target}. Tap to hear it again`}
                 style={[styles.bubble, { left: Math.max(8, mx + monsterSize * 0.5 - (big ? 110 : 80)), top: Math.max(4, my - bubbleH + 4), width: big ? 220 : 160 }]}
               >
-                <Text style={[styles.bubbleCaption, !big && styles.bubbleCaptionSmall]}>
-                  {round.show === 'letter' ? 'Feed me' : 'Something for'}
-                </Text>
-                <View style={styles.bubbleRow}>
-                  <Text style={[styles.bubbleLetter, { fontSize: big ? 54 : 34, color: palette[1] }]}>{round.target}</Text>
-                  <Ionicons name="volume-high" size={big ? 26 : 20} color={palette[1]} />
-                </View>
+                {eaten ? (
+                  <Animated.View key={`said-${roundId}`} entering={ZoomIn.springify()} style={styles.bubbleSaid}>
+                    <Text style={[styles.bubbleCaption, !big && styles.bubbleCaptionSmall]}>Yum! {round.target} is for</Text>
+                    <View style={styles.bubbleRow}>
+                      <Image source={LETTER_IMAGES[round.target]} style={{ width: big ? 50 : 32, height: big ? 50 : 32 }} resizeMode="contain" />
+                      <Text style={[styles.bubbleWord, { fontSize: big ? 30 : 20, color: palette[1] }]} numberOfLines={1} adjustsFontSizeToFit>
+                        {WORDS[round.target]}
+                      </Text>
+                    </View>
+                  </Animated.View>
+                ) : (
+                  <>
+                    <Text style={[styles.bubbleCaption, !big && styles.bubbleCaptionSmall]}>
+                      {round.show === 'letter' ? 'Feed me' : 'Something for'}
+                    </Text>
+                    <View style={styles.bubbleRow}>
+                      <Text style={[styles.bubbleLetter, { fontSize: big ? 54 : 34, color: palette[1] }]}>{round.target}</Text>
+                      <Ionicons name="volume-high" size={big ? 26 : 20} color={palette[1]} />
+                    </View>
+                  </>
+                )}
                 <View style={styles.bubbleTail} />
               </Pressable>
 
@@ -287,6 +303,8 @@ const styles = StyleSheet.create({
   bubbleCaptionSmall: { fontSize: 12 },
   bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bubbleLetter: { fontWeight: '900' },
+  bubbleSaid: { alignItems: 'center' },
+  bubbleWord: { fontWeight: '900', maxWidth: isPad ? 150 : 110 },
   bubbleTail: {
     position: 'absolute', bottom: -10, width: 18, height: 18, backgroundColor: '#FFFFFF',
     borderRightWidth: 3, borderBottomWidth: 3, borderColor: '#EADCF7', transform: [{ rotate: '45deg' }],
