@@ -15,7 +15,7 @@ import { createBingoAudio, type BingoSetupInstruction } from '../audio/bingoAudi
 import { playBackgroundMusic, stopAlphabetSong, stopSound } from '../audio/audio';
 import {
   createBingoRound, getBingoProgress,
-  getWinningBingoLines, moveBingoFocus, reduceBingoRound,
+  getWinningBingoLines, moveBingoFocus, nextBingoSize, reduceBingoRound, suggestedBingoSize,
   type BingoAction, type BingoDirection, type BingoMode, type BingoRound, type BingoSize,
 } from '../data/alphabetBingo';
 import { loadSettings, saveSettings, type AppSettings } from '../storage/settings';
@@ -169,12 +169,19 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
 
   // Name mode: the child's name letters are always on the board.
   const childName = useRef('');
+  const [bingoWins, setBingoWins] = useState(0);
+  // Wins in a row on the current board; two of them grow the board on "Play again".
+  const winsAtSize = useRef(0);
   useEffect(() => {
-    loadProgress().then(progress => { childName.current = progress.childName; });
+    loadProgress().then(progress => {
+      childName.current = progress.childName;
+      setBingoWins(progress.wins.bingo ?? 0);
+    });
   }, []);
 
   const startRound = useCallback((nextSize: BingoSize, nextMode: BingoMode) => {
     cancelAudio();
+    if (nextSize !== size) winsAtSize.current = 0;
     setSize(nextSize);
     setMode(nextMode);
     setWrongIndex(null);
@@ -182,9 +189,9 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
     focusedCell.current = 0;
     setSelected(0);
     commit(createBingoRound(nextSize, nextMode, Math.random, nameLetters(childName.current)));
-  }, [cancelAudio, commit]);
+  }, [cancelAudio, commit, size]);
 
-  const start = useCallback(() => startRound(size, mode), [mode, size, startRound]);
+  const start = useCallback(() => startRound(nextBingoSize(size, winsAtSize.current), mode), [mode, size, startRound]);
 
   const playSetupPrompt = useCallback((instruction: BingoSetupInstruction) => {
     if (isFocused) void audio.playInstruction(instruction, soundEnabled);
@@ -219,6 +226,8 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
       recordLetter(cell.letter);
       if (next.phase === 'won') {
         celebrateWin('bingo');
+        winsAtSize.current += 1;
+        setBingoWins(w => w + 1);
         const phrase = chooseBingoCelebration(previousCelebration.current);
         previousCelebration.current = phrase.id;
         setCelebration(phrase);
@@ -384,7 +393,7 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
           </Pressable>
         </View>
         {!round ? (
-          <BingoSetup ready={!!settings} onStart={startRound} onPrompt={playSetupPrompt} />
+          <BingoSetup ready={!!settings} onStart={startRound} onPrompt={playSetupPrompt} suggestedSize={suggestedBingoSize(bingoWins)} />
         ) : (
           <View style={styles.gameArea} onLayout={({ nativeEvent: { layout } }) => {
             setBoardArea(previous => previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width, height: layout.height });

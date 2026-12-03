@@ -40,6 +40,27 @@ test('monster cookies: distinct letters, target included, right count and kind p
   assert.equal(m.monsterRound(3, 0, null, seeded(3)).show, 'picture');
   assert.equal(m.monsterRound(4, 0, null, seeded(3)).show, 'letter');
   assert.equal(m.monsterRound(4, 1, null, seeded(3)).show, 'picture');
+  assert.equal(m.monsterRound(5, 0, null, seeded(3)).show, 'small');
+  assert.equal(m.monsterRound(5, 1, null, seeded(3)).show, 'picture');
+  assert.equal(m.monsterRound(5, 0, null, seeded(3)).options.length, 4);
+});
+
+test('top levels switch to small letters', () => {
+  assert.equal(m.memoryPartnerForLevel(3), 'picture');
+  assert.equal(m.memoryPartnerForLevel(m.MEMORY_MAX_LEVEL), 'small');
+  const deck = plain(m.memoryDeck(6, seeded(5), undefined, 'small'));
+  [...new Set(deck.map(c => c.letter))].forEach(l => {
+    assert.deepEqual(deck.filter(c => c.letter === l).map(c => c.kind).sort(), ['letter', 'small']);
+  });
+  assert.equal(m.isMemoryPair(deck.find(c => c.kind === 'letter'), deck.find(c => c.kind === 'small' && c.letter === deck.find(d => d.kind === 'letter').letter)), true);
+  for (let seed = 1; seed < 300; seed += 1) {
+    const r = plain(m.monsterRound(5, 0, null, seeded(seed), 'I'));
+    assert.ok(!r.options.includes('L'), 'small l never sits next to a capital I request');
+    const d = plain(m.memoryDeck(6, seeded(seed), seed % 2 ? 'I' : 'L', 'small'));
+    assert.ok(!(d.some(c => c.letter === 'I') && d.some(c => c.letter === 'L')), 'I and L never share a small deck');
+  }
+  assert.equal(m.trainRound(4, seeded(2)).small, false);
+  assert.equal(m.trainRound(m.TRAIN_MAX_LEVEL, seeded(2)).small, true);
 });
 
 test('the monster never asks for the same letter twice in a row', () => {
@@ -77,7 +98,7 @@ test('a memory pair is the same letter on a letter card and a picture card', () 
 
 test('train cars are consecutive letters with gaps after the first car', () => {
   for (let seed = 1; seed < 300; seed += 1) {
-    for (const [level, cars, gaps, choices] of [[1, 4, 1, 3], [2, 5, 1, 3], [3, 5, 2, 4], [4, 6, 2, 4]]) {
+    for (const [level, cars, gaps, choices] of [[1, 4, 1, 3], [2, 5, 1, 3], [3, 5, 2, 4], [4, 6, 2, 4], [5, 6, 2, 4]]) {
       const r = plain(m.trainRound(level, seeded(seed)));
       assert.equal(r.cars.length, cars);
       r.cars.forEach((c, i) => i > 0 && assert.equal(c.charCodeAt(0), r.cars[i - 1].charCodeAt(0) + 1));

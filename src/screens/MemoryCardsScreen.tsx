@@ -26,6 +26,7 @@ import {
   memoryDeck,
   memoryGrid,
   memoryPairsForLevel,
+  memoryPartnerForLevel,
 } from '../data/funModes';
 import { playLetterSound, playSparkleSound, playWordSound } from '../audio/audio';
 import { celebrateWin, recordLetter } from '../storage/progress';
@@ -55,7 +56,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
     setOpen([]);
     setMatched([]);
     setWrong([]);
-    setDeck(memoryDeck(memoryPairsForLevel(lvl), Math.random, feature));
+    setDeck(memoryDeck(memoryPairsForLevel(lvl), Math.random, feature, memoryPartnerForLevel(lvl)));
     setDeckId(id => id + 1);
   }, []);
 
@@ -76,8 +77,8 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
   const flip = (card: MemoryCard) => {
     guide.poke();
     if (busy.current || open.includes(card.id) || matched.includes(card.letter) || banner) return;
-    if (card.kind === 'letter') playLetterSound(card.letter, soundEnabled);
-    else playWordSound(card.letter, soundEnabled);
+    if (card.kind === 'picture') playWordSound(card.letter, soundEnabled);
+    else playLetterSound(card.letter, soundEnabled);
 
     if (open.length === 0) {
       setOpen([card.id]);
@@ -224,7 +225,7 @@ const FlipCard: React.FC<{
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={faceUp ? (card.kind === 'letter' ? `Letter ${card.letter}` : 'Picture card') : 'Hidden card'}
+      accessibilityLabel={faceUp ? (card.kind === 'letter' ? `Letter ${card.letter}` : card.kind === 'small' ? `Small letter ${card.letter.toLowerCase()}` : 'Picture card') : 'Hidden card'}
       testID={`memory-card-${card.id}`}
       style={{ width, height }}
     >
@@ -237,8 +238,8 @@ const FlipCard: React.FC<{
         styles.face, styles.front, { borderRadius: radius },
         matched && styles.matched, wrong && styles.wrong, front,
       ]}>
-        {card.kind === 'letter' ? (
-          <Text style={[styles.cardLetter, { fontSize: height * 0.48, color }]}>{card.letter}</Text>
+        {card.kind !== 'picture' ? (
+          <Text style={[styles.cardLetter, { fontSize: height * 0.48, color }]}>{card.kind === 'small' ? card.letter.toLowerCase() : card.letter}</Text>
         ) : (
           <Image source={LETTER_IMAGES[card.letter]} style={{ width: width * 0.8, height: width * 0.8 }} resizeMode="contain" />
         )}

@@ -11,6 +11,14 @@ export const BINGO_DIFFICULTIES: { size: BingoSize; title: string }[] = [
   { size: 3, title: 'Easy' }, { size: 4, title: 'Medium' }, { size: 5, title: 'Hard' },
 ];
 
+/** The board that suits a child who has won `wins` Bingo games so far. */
+export const suggestedBingoSize = (wins: number): BingoSize => (wins < 2 ? 3 : wins < 5 ? 4 : 5);
+
+/** After two wins on the same board, "Play again" moves up one size. */
+export const BINGO_WINS_TO_GROW = 2;
+export const nextBingoSize = (size: BingoSize, winsAtSize: number): BingoSize =>
+  winsAtSize >= BINGO_WINS_TO_GROW && size < 5 ? ((size + 1) as BingoSize) : size;
+
 export type BingoCell = { letter: string; display: string; marked: boolean };
 export type BingoRound = {
   size: BingoSize;

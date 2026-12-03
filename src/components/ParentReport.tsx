@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { ActivityId } from '../config/access';
+import { ACTIVITY_NAMES } from '../config/access';
 import {
   ALPHABET_LETTERS,
   favouriteGames,
@@ -9,6 +9,7 @@ import {
   letterSummary,
   lettersToPractice,
   petStageFor,
+  playStreak,
   Progress,
   recentDays,
   STICKERS,
@@ -18,19 +19,6 @@ import {
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 
-const GAME_NAMES: Record<ActivityId, string> = {
-  touch: 'Touch & Move',
-  image: 'Picture Match',
-  bubble: 'Bubble Pop',
-  tracing: 'Letter Tracing',
-  peekaboo: 'Peekaboo',
-  lanes: 'Image Lanes',
-  dressUp: 'Color Closet',
-  bingo: 'Alphabet Bingo',
-  monster: 'Hungry Monster',
-  memory: 'Memory Cards',
-  train: 'Alphabet Train',
-};
 
 const LEVEL_STYLE = {
   new: { backgroundColor: '#F1F3F6', borderColor: '#E1E6EC', color: '#A0AAB6' },
@@ -48,6 +36,7 @@ export const ParentReport: React.FC<{ progress: Progress; childName?: string }> 
   const games = favouriteGames(progress);
   const topWins = games[0]?.wins ?? 1;
   const stickers = STICKERS.filter(s => s.earned(progress)).length;
+  const streak = playStreak(progress, new Date());
   const practised = ALPHABET_LETTERS.some(l => (progress.letters[l] ?? 0) > 0);
 
   return (
@@ -55,6 +44,7 @@ export const ParentReport: React.FC<{ progress: Progress; childName?: string }> 
       <View style={styles.tiles}>
         <Tile icon="trophy-outline" value={String(totalWins(progress))} label="games finished" />
         <Tile icon="calendar-outline" value={`${daysThisWeek} / 7`} label="days this week" />
+        <Tile icon="flame-outline" value={String(streak)} label={streak === 1 ? 'day in a row' : 'days in a row'} />
         <Tile icon="star-outline" value={`${stickers} / ${STICKERS.length}`} label="stickers" />
         <Tile icon="heart-outline" value={petStageFor(progress).emoji} label={petStageFor(progress).name} />
       </View>
@@ -111,7 +101,7 @@ export const ParentReport: React.FC<{ progress: Progress; childName?: string }> 
         ) : (
           games.map(game => (
             <View key={game.id} style={styles.gameRow}>
-              <Text style={styles.gameName} numberOfLines={1}>{GAME_NAMES[game.id]}</Text>
+              <Text style={styles.gameName} numberOfLines={1}>{ACTIVITY_NAMES[game.id]}</Text>
               <View style={styles.barTrack}>
                 <View style={[styles.barFill, { width: `${Math.max(8, Math.round((game.wins / topWins) * 100))}%` }]} />
               </View>

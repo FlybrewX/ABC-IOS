@@ -34,7 +34,9 @@ export const BingoSetup: React.FC<{
   ready: boolean;
   onStart: (size: BingoSize, mode: BingoMode) => void;
   onPrompt: (instruction: BingoSetupInstruction) => void;
-}> = ({ ready, onStart, onPrompt }) => {
+  /** The board that suits this child right now; it gets a "Just right!" badge. */
+  suggestedSize?: BingoSize;
+}> = ({ ready, onStart, onPrompt, suggestedSize }) => {
   const { width, height } = useWindowDimensions();
   const [selectedMode, setSelectedMode] = useState<BingoMode | null>(null);
   const [focusedChoice, setFocusedChoice] = useState<string | null>(null);
@@ -130,6 +132,11 @@ export const BingoSetup: React.FC<{
                     { backgroundColor: BOARD_COLORS[index] },
                     (pressed || focusedChoice === `board-${option.size}`) && styles.activeChoice,
                   ]}>
+                  {option.size === suggestedSize && (
+                    <View style={styles.suggested} testID="bingo-suggested-size">
+                      <Text style={styles.suggestedText}>⭐ Just right!</Text>
+                    </View>
+                  )}
                   <BoardPreview size={option.size} side={compact ? 78 : narrow ? width < 360 ? 68 : 88 : 116} />
                   <View style={[styles.boardCopy, narrow && styles.boardCopyNarrow]}>
                     <Text style={styles.choiceLabel}>{option.title}</Text>
@@ -172,6 +179,11 @@ const styles = StyleSheet.create({
   pickedLetters: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 10, marginBottom: 14 },
   pickedExample: { fontSize: 24, fontWeight: '900' }, pickedLabel: { color: '#65577B', fontSize: 16, fontWeight: '700' },
   boardChoices: { flexDirection: 'row', gap: 12 }, boardChoicesNarrow: { flexDirection: 'column' },
+  suggested: {
+    position: 'absolute', top: -12, alignSelf: 'center', zIndex: 2, backgroundColor: '#FFF4C2',
+    borderColor: '#FFC93D', borderWidth: 2, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 2,
+  },
+  suggestedText: { fontSize: 13, fontWeight: '900', color: '#A0610A' },
   boardChoice: { flex: 1, padding: 18, borderRadius: 24, borderWidth: 3, borderColor: 'transparent', minHeight: 220, alignItems: 'center', justifyContent: 'center', gap: 12 },
   boardChoiceNarrow: { flex: 0, flexDirection: 'row', minHeight: 122, padding: 12, justifyContent: 'space-between' },
   boardChoiceCompact: { minHeight: 148, padding: 10, gap: 5 }, boardCopy: { gap: 3 }, boardCopyNarrow: { flex: 1 },

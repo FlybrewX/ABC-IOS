@@ -166,3 +166,13 @@ test('directional movement wraps within each board and reaches every cell', () =
   }
 });
 
+
+test('the bingo board grows with the child', () => {
+  assert.equal(bingo.suggestedBingoSize(0), 3);
+  assert.equal(bingo.suggestedBingoSize(2), 4);
+  assert.equal(bingo.suggestedBingoSize(5), 5);
+  assert.equal(bingo.nextBingoSize(3, 1), 3);
+  assert.equal(bingo.nextBingoSize(3, 2), 4);
+  assert.equal(bingo.nextBingoSize(4, 2), 5);
+  assert.equal(bingo.nextBingoSize(5, 9), 5);
+});

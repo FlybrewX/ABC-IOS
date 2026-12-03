@@ -244,7 +244,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
                             <Text style={[styles.gapMark, { fontSize: carH * 0.42 }]}>?</Text>
                           ) : (
                             <Animated.Text entering={round.gaps.includes(i) ? ZoomIn.springify() : undefined} style={[styles.carLetter, { fontSize: carH * 0.5, color }]}>
-                              {letter}
+                              {round.small ? letter.toLowerCase() : letter}
                             </Animated.Text>
                           )}
                         </View>
@@ -272,11 +272,11 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
                     flyTo={flying?.letter === letter ? flying.to : null}
                     shake={shakes[letter]}
                     disabled={!!banner}
-                    accessibilityLabel={`Letter ${letter}`}
+                    accessibilityLabel={round.small ? `Small letter ${letter.toLowerCase()}` : `Letter ${letter}`}
                     testID={`train-block-${letter}`}
                   >
                     <Animated.View entering={FadeIn.delay(900)} style={[styles.block, { backgroundColor: face, borderColor: edge, borderRadius: block * 0.22 }]}>
-                      <Text style={[styles.blockText, { fontSize: block * 0.56 }]}>{letter}</Text>
+                      <Text style={[styles.blockText, { fontSize: block * 0.56 }]}>{round.small ? letter.toLowerCase() : letter}</Text>
                     </Animated.View>
                   </DragTile>
                 );

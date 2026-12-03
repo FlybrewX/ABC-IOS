@@ -274,6 +274,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     });
   };
 
+  const handleProgressPress = () => {
+    parentGate.ask("Please solve to see your child's progress:", () => {
+      navigation.navigate('Settings', { initialTab: 'progress' });
+    });
+  };
+
   const handleUpgradePress = () => {
     if (!PAID_UNLOCK_ENABLED) return;
     parentGate.ask('Please solve to see the unlock options:', () => {
@@ -390,6 +396,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             accessibilityRole="button" accessibilityLabel={bgMusicEnabled ? 'Music On. Turn music off' : 'Music Off. Turn music on'} testID="home-music"
           >
             <Text style={styles.settingsIconText}>{bgMusicEnabled ? '🔊' : '🔇'}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.settingsIconBtn, compactLandscape && styles.settingsIconBtnLandscape]}
+            onPress={handleProgressPress}
+            accessibilityRole="button" accessibilityLabel="Your child's progress, for grown-ups" testID="home-progress"
+          >
+            <Text style={styles.settingsIconText}>📊</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

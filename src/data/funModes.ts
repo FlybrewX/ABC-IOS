@@ -40,7 +40,7 @@ export const touchChunks = (wins: number): string[][] => {
 // ---- Hungry Monster ----------------------------------------------------------------
 
 export const MONSTER_FEEDS_PER_ROUND = 10;
-export const MONSTER_MAX_LEVEL = 4;
+export const MONSTER_MAX_LEVEL = 5;
 /** Level 1 is short so the youngest children reach the party quickly. */
 export const monsterFeedsForLevel = (level: number) => (level <= 1 ? 6 : MONSTER_FEEDS_PER_ROUND);
 
@@ -48,39 +48,63 @@ export type MonsterRound = {
   target: string;
   /** Letters on the cookies, target included, in display order. */
   options: string[];
-  /** 'letter': cookies show letters. 'picture': cookies show pictures; feed the one that starts with target. */
-  show: 'letter' | 'picture';
+  /**
+   * 'letter': cookies show capital letters. 'small': cookies show small letters for a capital
+   * target (A → a). 'picture': cookies show pictures; feed the one that starts with target.
+   */
+  show: 'letter' | 'small' | 'picture';
 };
 
 /**
  * Level 1: 3 letter cookies. Level 2: 4 letter cookies. Level 3: 3 picture cookies.
- * Level 4: 4 cookies, letters and pictures taking turns. `previous` is never asked twice in a row.
+ * Level 4: 4 cookies, letters and pictures taking turns. Level 5: 4 cookies, small letters and
+ * pictures taking turns. `previous` is never asked twice in a row.
  */
+/**
+ * In a rounded font a small l looks like a capital I, so with small letters on show the two
+ * never appear together: the child couldn't tell them apart by looking.
+ */
+const LOOKALIKE_SMALL: Record<string, string> = { I: 'L', L: 'I' };
+
 export const monsterRound = (
   level: number, feedIndex: number, previous: string | null, random: Random = Math.random, feature?: string,
 ): MonsterRound => {
   const target = feature && feature !== previous ? feature : pickLetters(1, previous ? [previous] : [], random)[0];
   const count = level === 1 || level === 3 ? 3 : 4;
-  const options = shuffle([target, ...pickLetters(count - 1, [target], random)], random);
-  const show = level <= 2 ? 'letter' : level === 3 ? 'picture' : feedIndex % 2 === 0 ? 'letter' : 'picture';
+  const show = level <= 2 ? 'letter'
+    : level === 3 ? 'picture'
+      : feedIndex % 2 === 1 ? 'picture'
+        : level === 4 ? 'letter' : 'small';
+  const avoid = show === 'small' && LOOKALIKE_SMALL[target] ? [target, LOOKALIKE_SMALL[target]] : [target];
+  const options = shuffle([target, ...pickLetters(count - 1, avoid, random)], random);
   return { target, options, show };
 };
 
 // ---- Memory Cards ------------------------------------------------------------------
 
-export const MEMORY_MAX_LEVEL = 3;
+export const MEMORY_MAX_LEVEL = 4;
 export const memoryPairsForLevel = (level: number) => (level <= 1 ? 3 : level === 2 ? 4 : 6);
+/** What each capital-letter card pairs with: its picture, or (top level) its small letter. */
+export type MemoryPartner = 'picture' | 'small';
+export const memoryPartnerForLevel = (level: number): MemoryPartner => (level >= 4 ? 'small' : 'picture');
 /** Columns × rows for a landscape screen. */
 export const memoryGrid = (pairs: number) => (pairs <= 3 ? { cols: 3, rows: 2 } : pairs === 4 ? { cols: 4, rows: 2 } : { cols: 6, rows: 2 });
 
-export type MemoryCard = { id: string; letter: string; kind: 'letter' | 'picture' };
+export type MemoryCard = { id: string; letter: string; kind: 'letter' | MemoryPartner };
 
-/** One letter card and one picture card per letter, shuffled. */
-export const memoryDeck = (pairs: number, random: Random = Math.random, feature?: string): MemoryCard[] => {
+/** One capital-letter card and one partner card (picture or small letter) per letter, shuffled. */
+export const memoryDeck = (
+  pairs: number, random: Random = Math.random, feature?: string, partner: MemoryPartner = 'picture',
+): MemoryCard[] => {
   const letters = feature ? [feature, ...pickLetters(pairs - 1, [feature], random)] : pickLetters(pairs, [], random);
-  const cards = letters.flatMap(letter => [
+  // Capital I and small l look alike, so a small-letter deck never has both I and L.
+  if (partner === 'small' && letters.includes('I') && letters.includes('L')) {
+    const drop = letters.indexOf(feature === 'L' ? 'I' : 'L');
+    letters[drop] = pickLetters(1, letters, random)[0];
+  }
+  const cards: MemoryCard[] = letters.flatMap(letter => [
     { id: `${letter}-letter`, letter, kind: 'letter' as const },
-    { id: `${letter}-picture`, letter, kind: 'picture' as const },
+    { id: `${letter}-${partner}`, letter, kind: partner },
   ]);
   return shuffle(cards, random);
 };
@@ -90,7 +114,7 @@ export const isMemoryPair = (a: MemoryCard, b: MemoryCard) => a.letter === b.let
 // ---- Alphabet Train ----------------------------------------------------------------
 
 export const TRAINS_PER_ROUND = 5;
-export const TRAIN_MAX_LEVEL = 4;
+export const TRAIN_MAX_LEVEL = 5;
 
 export type TrainRound = {
   /** Consecutive letters, one per car, left to right. */
@@ -99,6 +123,8 @@ export type TrainRound = {
   gaps: number[];
   /** Letter blocks to drag: every missing letter plus distractors, shuffled. */
   choices: string[];
+  /** Top level: the whole train (cars and blocks) is written in small letters. */
+  small: boolean;
 };
 
 const trainShape = (level: number) =>
@@ -124,5 +150,5 @@ export const trainRound = (level: number, random: Random = Math.random, feature?
     .sort((a, b) => a - b);
   const missing = gaps.map(i => cars[i]);
   const distractors = pickLetters(shape.choices - missing.length, cars, random);
-  return { cars, gaps, choices: shuffle([...missing, ...distractors], random) };
+  return { cars, gaps, choices: shuffle([...missing, ...distractors], random), small: level >= 5 };
 };

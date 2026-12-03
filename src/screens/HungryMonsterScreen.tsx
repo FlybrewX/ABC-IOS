@@ -234,7 +234,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                 ) : (
                   <>
                     <Text style={[styles.bubbleCaption, !big && styles.bubbleCaptionSmall]}>
-                      {round.show === 'letter' ? 'Feed me' : 'Something for'}
+                      {round.show === 'picture' ? 'Something for' : 'Feed me'}
                     </Text>
                     <View style={styles.bubbleRow}>
                       <Text style={[styles.bubbleLetter, { fontSize: big ? 54 : 34, color: palette[1] }]}>{round.target}</Text>
@@ -267,7 +267,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                     flyTo={flying === letter ? mouth : null}
                     shake={shakes[letter]}
                     disabled={!!banner}
-                    accessibilityLabel={round.show === 'letter' ? `Cookie ${letter}` : `Cookie with a picture`}
+                    accessibilityLabel={round.show === 'picture' ? 'Cookie with a picture' : `Cookie ${round.show === 'small' ? `small ${letter.toLowerCase()}` : letter}`}
                     testID={`monster-cookie-${letter}`}
                   >
                     <Cookie size={cookie} letter={letter} show={round.show} />
@@ -302,16 +302,16 @@ const Crumb: React.FC<{ x: number; y: number; dx: number; dy: number; dot: numbe
   return <Animated.View style={[{ position: 'absolute', left: x - dot / 2, top: y - dot / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: '#C2843A' }, style]} />;
 };
 
-const Cookie: React.FC<{ size: number; letter: string; show: 'letter' | 'picture' }> = ({ size, letter, show }) => (
+const Cookie: React.FC<{ size: number; letter: string; show: MonsterRound['show'] }> = ({ size, letter, show }) => (
   <Animated.View entering={FadeIn.duration(250)} style={[styles.cookie, { width: size, height: size, borderRadius: size / 2 }]}>
     {COOKIE_CHIPS.map(([x, y], i) => (
       <View key={i} style={[styles.chip, { left: size * x - size * 0.05, top: size * y - size * 0.05, width: size * 0.1, height: size * 0.1, borderRadius: size * 0.05 }]} />
     ))}
     <View style={[styles.cookieLabel, { width: size * 0.62, height: size * 0.62, borderRadius: size * 0.31 }]}>
-      {show === 'letter' ? (
-        <Text style={[styles.cookieLetter, { fontSize: size * 0.4, lineHeight: size * 0.48 }]}>{letter}</Text>
-      ) : (
+      {show === 'picture' ? (
         <Image source={LETTER_IMAGES[letter]} style={{ width: size * 0.5, height: size * 0.5 }} resizeMode="contain" />
+      ) : (
+        <Text style={[styles.cookieLetter, { fontSize: size * 0.4, lineHeight: size * 0.48 }]}>{show === 'small' ? letter.toLowerCase() : letter}</Text>
       )}
     </View>
   </Animated.View>
