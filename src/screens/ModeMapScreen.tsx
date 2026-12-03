@@ -69,7 +69,9 @@ const PEEKABOO_IMAGE = require('../../assets/images/ui/mode_7.png');
 const LETTER_IMAGE_LANES_IMAGE = require('../../assets/images/ui/mode_8.png');
 const COLOR_CLOSET_IMAGE = require('../../assets/images/ui/mode_9.png');
 const ALPHABET_BINGO_IMAGE = require('../../assets/images/ui/mode_10.png');
-const MEMORY_CARDS_IMAGE = require('../../assets/images/ui/mode_5.png');
+const HUNGRY_MONSTER_IMAGE = require('../../assets/images/ui/mode_11.png');
+const ALPHABET_TRAIN_IMAGE = require('../../assets/images/ui/mode_12.png');
+const MEMORY_CARDS_IMAGE = require('../../assets/images/ui/mode_13.png');
 
 type BubbleConfig = {
   id: ActivityId;
@@ -190,8 +192,7 @@ const BUBBLES: BubbleConfig[] = [
     id: 'monster',
     label: 'Hungry Monster',
     target: 'HungryMonster',
-    emoji: '👾',
-    tint: ['#B6F0CF', '#7ED6A5'],
+    image: HUNGRY_MONSTER_IMAGE,
     description: 'Feed the monster the letter it wants',
     top: 60,
     left: 1240,
@@ -215,8 +216,7 @@ const BUBBLES: BubbleConfig[] = [
     id: 'train',
     label: 'Alphabet Train',
     target: 'AlphabetTrain',
-    emoji: '🚂',
-    tint: ['#CFEFFF', '#7FC4F0'],
+    image: ALPHABET_TRAIN_IMAGE,
     description: 'Fill the missing letters and drive the train',
     top: 175,
     left: 1520,
