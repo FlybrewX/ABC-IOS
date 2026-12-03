@@ -12,6 +12,7 @@ export const DRESS_UP_COLORS = [
 ] as const;
 
 export type DressUpColor = typeof DRESS_UP_COLORS[number];
+export type DressUpCharacterId = 'boy' | 'girl';
 
 export const DRESS_UP_ITEMS = [
   { id: 'tshirt', name: 'T-shirt', instruction: 'Drag a T-shirt onto your friend.' },
@@ -26,7 +27,19 @@ export const DRESS_UP_ITEMS = [
   { id: 'bag', name: 'Bag', instruction: 'Drag a bag onto your friend.' },
 ] as const;
 
-export type DressUpItem = typeof DRESS_UP_ITEMS[number];
+export const GIRL_DRESS_UP_ITEMS = [
+  DRESS_UP_ITEMS[0],
+  { id: 'skirt', name: 'Skirt', instruction: 'Drag a skirt onto your friend.' },
+  DRESS_UP_ITEMS[2],
+  DRESS_UP_ITEMS[3],
+  { id: 'hat', name: 'Hat', instruction: 'Drag a hat onto your friend.' },
+  ...DRESS_UP_ITEMS.slice(5),
+] as const;
+
+export const getDressUpItems = (character: DressUpCharacterId) =>
+  character === 'girl' ? GIRL_DRESS_UP_ITEMS : DRESS_UP_ITEMS;
+
+export type DressUpItem = typeof DRESS_UP_ITEMS[number] | typeof GIRL_DRESS_UP_ITEMS[number];
 export type DressUpItemId = DressUpItem['id'];
 export type DressUpOutfit = Partial<Record<DressUpItemId, string>>;
 
@@ -46,9 +59,9 @@ const shuffle = <T,>(items: readonly T[]): T[] => {
 };
 
 // Build one outfit in the requested order; all ten colors remain in the palette.
-export const createDressUpRounds = (): DressUpRound[] => {
+export const createDressUpRounds = (character: DressUpCharacterId = 'boy'): DressUpRound[] => {
   const colors = shuffle(DRESS_UP_COLORS);
-  return DRESS_UP_ITEMS.map((item, index) => {
+  return getDressUpItems(character).map((item, index) => {
     const target = colors[index];
     return {
       item,

@@ -12,7 +12,36 @@ const { outputText } = ts.transpileModule(source, {
 });
 const data = {};
 runInNewContext(outputText, { exports: data });
-const { DRESS_UP_COLORS, DRESS_UP_ITEMS, createDressUpRounds } = data;
+const { DRESS_UP_COLORS, DRESS_UP_ITEMS, GIRL_DRESS_UP_ITEMS, getDressUpItems, createDressUpRounds } = data;
+
+test('each sibling gets a complete wardrobe with the correct clothing names', () => {
+  const girlIds = ['tshirt', 'skirt', 'socks', 'shoes', 'hat', 'gloves', 'headphones', 'sunglasses', 'watch', 'bag'];
+  assert.deepEqual([...getDressUpItems('girl')].map(item => item.id), girlIds);
+  assert.equal(getDressUpItems('boy'), DRESS_UP_ITEMS);
+  assert.equal(getDressUpItems('girl'), GIRL_DRESS_UP_ITEMS);
+  for (let game = 0; game < 100; game++) {
+    const rounds = createDressUpRounds('girl');
+    assert.deepEqual([...rounds].map(round => round.item.id), girlIds);
+    assert.equal(new Set(rounds.map(round => round.target.id)).size, 10);
+    assert(rounds.every(round => round.choices.length === 3 && new Set(round.choices.map(color => color.id)).size === 3));
+    assert(rounds.every(round => round.choices.filter(color => color.id === round.target.id).length === 1));
+  }
+});
+
+test('sister and brother sessions keep their own wardrobes and choices', () => {
+  const sister = createDressUpRounds('girl');
+  const brother = createDressUpRounds('boy');
+  sister[0].choices.pop();
+  sister.pop();
+  assert.equal(brother.length, 10);
+  assert.equal(brother[1].item.id, 'pants');
+  assert.equal(brother[4].item.id, 'cap');
+  assert(brother.every(round => round.choices.length === 3));
+  const nextSister = createDressUpRounds('girl');
+  assert.equal(nextSister.length, 10);
+  assert.equal(nextSister[1].item.id, 'skirt');
+  assert.equal(nextSister[4].item.id, 'hat');
+});
 
 test('an outfit has ten steps, with the watch immediately before the backpack', () => {
   const expected = ['tshirt', 'pants', 'socks', 'shoes', 'cap', 'gloves', 'headphones', 'sunglasses', 'watch', 'bag'];

@@ -63,11 +63,11 @@ function setup({ initAudio = async () => {}, failCreate = false } = {}) {
 
 test('all clothing prompts and completion praise have real bundled recordings', () => {
   const { assets } = setup();
-  const items = ['tshirt', 'pants', 'shoes', 'cap', 'gloves', 'socks', 'headphones', 'sunglasses', 'watch', 'bag'];
+  const items = ['tshirt', 'pants', 'shoes', 'cap', 'gloves', 'socks', 'headphones', 'sunglasses', 'watch', 'bag', 'skirt', 'hat'];
   const colors = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink', 'brown', 'black', 'white'];
   const names = [...items.flatMap(item => colors.map(color => item + '-' + color + '.wav')),
     'good-job.wav', 'well-done.wav', 'you-did-it.wav', 'great-listening.wav',
-    'thats-right.wav', 'nice-work.wav', 'perfect-match.wav', 'hooray.wav', 'you-found-it.wav', 'outfit-ready.wav'];
+    'thats-right.wav', 'nice-work.wav', 'perfect-match.wav', 'hooray.wav', 'you-found-it.wav', 'outfit-ready.wav', 'choose-character.wav'];
   assert.equal(assets.length, names.length);
   assert.equal(new Set(assets).size, names.length);
   for (const name of names) {
@@ -78,6 +78,50 @@ test('all clothing prompts and completion praise have real bundled recordings', 
     assert.equal(wav.toString('ascii', 8, 12), 'WAVE');
     assert(wav.length > 24000, 'Recording must contain spoken audio: ' + name);
   }
+});
+
+test('the character-selection instruction uses its recording once without a repeat timer', async () => {
+  const voice = setup();
+  await voice.playDressUpSelection();
+  const selection = voice.players[0];
+  assert.equal(basename(selection.source), 'choose-character.wav');
+  assert.equal(selection.played, 1);
+  selection.emit({ didJustFinish: true });
+  assert.equal(selection.removed, 1);
+  assert.equal(voice.timers.size, 0);
+});
+
+test('starting the game or leaving cancels character-selection playback, including pending audio', async () => {
+  const voice = setup();
+  await voice.playDressUpSelection();
+  const selection = voice.players[0];
+  await voice.playDressUpPrompt('tshirt', 'blue');
+  assert.equal(selection.removed, 1);
+  selection.emit({ didJustFinish: true });
+  assert.equal(voice.players[1].removed, 0);
+  voice.stopDressUpPrompt();
+  assert.equal(voice.players[1].removed, 1);
+
+  let release;
+  const pending = setup({ initAudio: () => new Promise(resolve => { release = resolve; }) });
+  const loading = pending.playDressUpSelection();
+  pending.stopDressUpPrompt();
+  release();
+  await loading;
+  assert.equal(pending.players.length, 0);
+  assert.equal(pending.timers.size, 0);
+});
+
+test('character-selection narration obeys mute without initializing audio', async () => {
+  let initializations = 0;
+  const voice = setup({ initAudio: async () => { initializations++; } });
+  await voice.playDressUpSelection(false);
+  assert.equal(initializations, 0);
+  assert.equal(voice.players.length, 0);
+  await voice.playDressUpSelection();
+  await voice.playDressUpSelection(false);
+  assert.equal(initializations, 1);
+  assert.equal(voice.players[0].removed, 1);
 });
 
 test('completion praise replaces the prompt, obeys mute, and stops for restart or navigation', async () => {
@@ -114,7 +158,7 @@ test('leaving cancels completion praise while audio initializes', async () => {
 
 test('each item and color plays its own prompt and replaces the previous one', async () => {
   const voice = setup();
-  for (const item of ['tshirt', 'pants', 'shoes', 'cap', 'gloves', 'socks', 'headphones', 'sunglasses', 'watch', 'bag']) {
+  for (const item of ['tshirt', 'pants', 'shoes', 'cap', 'gloves', 'socks', 'headphones', 'sunglasses', 'watch', 'bag', 'skirt', 'hat']) {
     for (const color of ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink', 'brown', 'black', 'white']) {
       const previous = voice.players.at(-1);
       await voice.playDressUpPrompt(item, color);
@@ -307,7 +351,8 @@ test('the entire voice pack uses the girl mode-intro references and verified col
   const manifest = JSON.parse(readFileSync(resolve(project, 'assets/sounds/dress-up/manifest.json'), 'utf8'));
   const bingo = JSON.parse(readFileSync(resolve(project, 'assets/sounds/bingo/manifest.json'), 'utf8'));
   assert.deepEqual(manifest.reference_sources, bingo.reference_sources);
-  assert.equal(manifest.clips.length, 110);
+  assert.equal(manifest.clips.length, 131);
+  assert.equal(manifest.clips.find(clip => clip.kind === 'setup').text, 'Choose a boy or girl.');
   const praise = manifest.clips.filter(clip => clip.kind === 'praise');
   assert.equal(praise.length, 9);
   assert(praise.every(clip => clip.seconds <= 2.6), 'Praise recordings must stay short');

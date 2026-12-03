@@ -22,7 +22,7 @@ web-build/
 *~
 
 # Local tooling, design exports, and validation artifacts are not app sources.
-/.git/
+/.git
 /.expo-export-check/
 /.bingo-export/
 /.bingo-native-export/
@@ -46,3 +46,4 @@ web-build/
 /.native-store-captures/
 /AppStore_Followup/
 /AppStore_Followup.zip
+/AppStore_V1.3.1/

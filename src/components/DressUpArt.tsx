@@ -1,9 +1,13 @@
 ﻿import React, { useId } from 'react';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Image, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { DressUpItemId, DressUpOutfit } from '../data/dressUpColors';
+import { DressUpCharacterId, DressUpItemId, DressUpOutfit } from '../data/dressUpColors';
+export type { DressUpCharacterId } from '../data/dressUpColors';
 
 const OUTLINE = '#423547';
-const CHARACTER = require('../../assets/images/characters/dress-up-boy-base.png');
+const CHARACTERS = {
+  boy: require('../../assets/images/characters/dress-up-boy-base.png'),
+  girl: require('../../assets/images/characters/dress-up-girl-base-v2.png'),
+};
 const SHIRT_PATH = 'M47 22 L61 17 C62 46 98 46 99 17 L113 22 L138 51 L125 79 L113.5 70 L120.5 140 Q80 149 39.5 140 L46 70 L35 79 L22 51 Z';
 // Fit the standing pose in sprite coordinates instead of enlarging the thumbnail.
 const WORN_SHIRT_PATH = 'M439 656 C440 697 470 728 512 728 C554 728 584 697 585 656 C627 662 663 681 684 711 C702 738 719 775 730 802 Q703 833 670 847 L646 806 C641 852 647 900 657 947 Q663 974 655 991 C586 1010 438 1010 369 991 Q361 974 367 947 C377 900 383 852 378 806 L354 847 Q321 833 294 802 C305 775 322 738 340 711 C361 681 397 662 439 656 Z';
@@ -16,6 +20,58 @@ const WORN_SOCK_PATH = 'M318 1260 Q368 1273 442 1260 L431 1334 Q426 1370 443 141
 // Keep the visible calf and tuck the sock just inside the sneaker's curved
 // opening. Apply to the whole sock, including its outline and ribbing.
 const SOCK_IN_SHOE_CLIP = 'M300 1200 H470 L428 1357 Q368 1343 308 1356 Z';
+
+const SKIRT_PATH = 'M43 26 Q80 33 117 26 C122 66 137 103 150 131 Q80 151 10 131 C23 103 38 66 43 26 Z';
+const WORN_SKIRT_PATH = 'M365 974 Q512 1002 659 974 C674 1050 705 1125 735 1183 Q512 1242 289 1183 C319 1125 350 1050 365 974 Z';
+
+const RibbonBow: React.FC<{ color: string; shade: string }> = ({ color, shade }) => (
+  <G>
+    <Fabric d="M69 76 L40 142 L25 125 L6 130 L40 64 Z M91 76 L120 142 L135 125 L154 130 L120 64 Z" color={color} shade={shade} />
+    <Fabric d="M72 56 C38 16 4 17 9 62 C3 107 37 108 72 77 Z M88 56 C122 16 156 17 151 62 C157 107 123 108 88 77 Z" color={color} shade={shade} />
+    <Path d="M17 42 Q42 42 69 63 M143 42 Q118 42 91 63" fill="none" stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={3} />
+    <Path d="M20 83 Q46 77 68 69 M140 83 Q114 77 92 69" fill="none" stroke={OUTLINE} strokeOpacity={0.15} strokeWidth={3} />
+    <Fabric d="M67 51 Q80 47 93 51 L94 82 Q80 90 66 82 Z" color={color} shade={shade} />
+    <Path d="M73 55 L73 79" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={3} />
+  </G>
+);
+
+const Flower: React.FC<{ color: string }> = ({ color }) => (
+  <G>
+    {[0, 60, 120, 180, 240, 300].map(angle => <Ellipse key={angle} cx={0} cy={-9} rx={5} ry={9} transform={`rotate(${angle})`} fill="#FFF9EF" />)}
+    <Circle r={5} fill={color} stroke={OUTLINE} strokeOpacity={0.15} />
+  </G>
+);
+
+const FlowerHat: React.FC<{ color: string; shade: string; worn: boolean }> = ({ color, shade, worn }) => (
+  <G>
+    <Fabric d="M13 80 Q80 58 147 80 C166 87 164 99 146 105 Q80 124 14 105 C-4 99 -6 87 13 80 Z" color={color} shade={shade} />
+    <Fabric d="M25 82 L31 45 C35 3 125 3 129 45 L135 82 Q80 102 25 82 Z" color={color} shade={shade} />
+    <Path d="M56 23 Q50 49 48 66 M104 23 Q110 49 112 66" fill="none" stroke={OUTLINE} strokeOpacity={0.12} strokeWidth={1.4} />
+    <Path d="M43 42 Q47 22 68 22" fill="none" stroke="#FFFFFF" strokeOpacity={0.28} strokeWidth={3} />
+    <Path d="M28 66 Q80 82 132 66 L135 82 Q80 100 25 82 Z" fill="#FFF3DC" stroke={OUTLINE} strokeOpacity={0.12} />
+    <Path d="M17 96 Q80 117 143 96" fill="none" stroke="#FFFFFF" strokeOpacity={0.42} strokeWidth={1.7} />
+    <Path d="M28 80 Q80 94 132 80" fill="none" stroke={OUTLINE} strokeOpacity={0.15} strokeWidth={1.6} />
+    <G transform={worn ? 'translate(114 72) scale(.65 1.15)' : 'translate(114 72) scale(.7)'}>
+      <Path d="M-4 7 Q-23 17 -22 0 Q-10 -5 -4 7 M4 7 Q24 16 22 -1 Q10 -5 4 7" fill="#78A878" stroke={OUTLINE} strokeOpacity={0.12} />
+      <Flower color="#F3C34A" />
+    </G>
+  </G>
+);
+
+const BowShoe: React.FC<{ color: string; shade: string }> = ({ color, shade }) => (
+  <G>
+    <Fabric d="M28 48 Q42 18 71 33 Q88 56 84 89 L85 116 Q68 137 10 132 Q-4 128 -3 110 Q-2 94 17 79 Z" color={color} shade={shade} />
+    <Path d="M31 49 Q52 37 71 45 L73 65 Q52 88 21 84 Z" fill="#F0C7AE" stroke={OUTLINE} strokeOpacity={0.2} />
+    <Path d="M25 67 Q48 54 74 64 L76 73 Q47 64 22 77 Z" fill={color} stroke={OUTLINE} strokeOpacity={0.2} />
+    <Path d="M-2 117 Q30 135 84 115 L82 128 Q39 147 1 133 Z" fill="#FFF9F0" stroke={OUTLINE} strokeOpacity={0.15} />
+    <G transform="translate(13 64) scale(.4)"><RibbonBow color={color} shade={shade} /></G>
+    <Path d="M7 111 Q24 100 42 102" fill="none" stroke="#FFFFFF" strokeOpacity={0.4} strokeWidth={3} />
+  </G>
+);
+
+const Frill: React.FC<{ color: string }> = ({ color }) => (
+  <Path d="M0 0 Q10 -7 20 0 Q30 7 40 0 Q50 -7 60 0 Q70 7 80 0 Q90 -7 100 0 L100 12 Q90 19 80 12 Q70 5 60 12 Q50 19 40 12 Q30 5 20 12 Q10 19 0 12 Z" fill={color} stroke={OUTLINE} strokeOpacity={0.16} />
+);
 
 type FabricProps = { d: string; color: string; shade: string };
 
@@ -108,9 +164,9 @@ const Glove: React.FC<{ color: string; shade: string; worn?: boolean }> = ({ col
 );
 
 // Fit the worn band to the head rather than stretching the choice thumbnail.
-// The cap covers the inner edge of the band, keeping its brim and badge clear.
-const WornHeadphoneBand: React.FC<{ color: string; hasCap: boolean }> = ({ color, hasCap }) => {
-  const band = hasCap
+// The cap or sunhat covers the inner edge of the headphone band.
+const WornHeadphoneBand: React.FC<{ color: string; hasHat: boolean }> = ({ color, hasHat }) => {
+  const band = hasHat
     ? 'M240 448 L207 285 C194 -68 830 -68 817 285 L784 448'
     : 'M240 448 L200 320 C160 -64 864 -64 824 320 L784 448';
   return (
@@ -228,8 +284,10 @@ const WornWatch: React.FC<{ color: string }> = ({ color }) => {
 };
 
 // Choices and worn pieces share the same fabric, seams, and highlights.
-const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boolean }> = ({ item, color, worn = false }) => {
+const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boolean; character?: DressUpCharacterId }> = ({ item, color, worn = false, character = 'boy' }) => {
   const shade = 'fabric' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const girl = character === 'girl';
+  const Shoe = girl ? BowShoe : Sneaker;
   let artwork: React.ReactNode;
 
   switch (item) {
@@ -244,6 +302,44 @@ const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boole
           <Path d="M109 75 Q107 102 112 124" fill="none" stroke={OUTLINE} strokeOpacity={0.1} strokeWidth={2} />
         </G>
       );
+      if (girl) artwork = (
+        <G>
+          {artwork}
+          {worn ? (
+            <G>
+              {[false, true].map(mirrored => (
+                <G key={String(mirrored)} transform={mirrored ? 'translate(1024 0) scale(-1 1)' : undefined}>
+                  <Fabric d="M380 686 Q333 682 314 731 Q296 767 294 802 Q321 833 354 847 L378 806 Q360 754 380 686 Z" color={color} shade={shade} />
+                  <Path d="M303 802 Q326 825 355 835 M333 716 Q320 749 321 774" fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={4} />
+                  <Path d="M309 809 Q326 827 351 835" fill="none" stroke={OUTLINE} strokeOpacity={0.15} strokeWidth={4} />
+                </G>
+              ))}
+              <G transform="translate(512 816) scale(2.3)"><Flower color={color} /></G>
+            </G>
+          ) : (
+            <G>
+              <Fabric d="M47 22 Q23 24 22 51 L35 79 L46 70 Q38 48 47 22 Z M113 22 Q137 24 138 51 L125 79 L114 70 Q122 48 113 22 Z" color={color} shade={shade} />
+              <G transform="translate(80 88) scale(.8)"><Flower color={color} /></G>
+            </G>
+          )}
+        </G>
+      );
+      break;
+    case 'skirt': {
+      const d = worn ? WORN_SKIRT_PATH : SKIRT_PATH;
+      artwork = (
+        <G>
+          <Fabric d={d} color={color} shade={shade} />
+          <Path d={worn ? 'M365 974 Q512 1002 659 974 L665 1002 Q512 1030 359 1002 Z' : 'M43 26 Q80 33 117 26 L119 37 Q80 44 41 37 Z'} fill={color} stroke={OUTLINE} strokeOpacity={0.17} strokeWidth={worn ? 3 : 1} />
+          <Path d={worn ? 'M390 1024 L347 1174 M449 1034 L429 1188 M512 1039 L512 1196 M575 1034 L595 1188 M634 1024 L677 1174' : 'M49 43 L31 128 M64 46 L58 133 M80 47 L80 136 M96 46 L102 133 M111 43 L129 128'} fill="none" stroke={OUTLINE} strokeOpacity={0.15} strokeWidth={worn ? 6 : 1.6} />
+          <Path d={worn ? 'M309 1179 Q512 1230 715 1179' : 'M17 130 Q80 146 143 130'} fill="none" stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={worn ? 5 : 1.7} />
+          <G transform={worn ? 'translate(458 979) scale(.67)' : 'translate(65 27) scale(.19)'}><RibbonBow color={color} shade={shade} /></G>
+        </G>
+      );
+      break;
+    }
+    case 'hat':
+      artwork = <FlowerHat color={color} shade={shade} worn={worn} />;
       break;
     case 'pants':
       artwork = (
@@ -272,13 +368,13 @@ const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boole
     case 'shoes':
       artwork = worn ? (
         <G>
-          <G transform="translate(220 1300) scale(2.7 1.6)"><Sneaker color={color} shade={shade} /></G>
-          <G transform="translate(805 1300) scale(-2.7 1.6)"><Sneaker color={color} shade={shade} /></G>
+          <G transform="translate(220 1300) scale(2.7 1.6)"><Shoe color={color} shade={shade} /></G>
+          <G transform="translate(805 1300) scale(-2.7 1.6)"><Shoe color={color} shade={shade} /></G>
         </G>
       ) : (
         <G>
-          <G transform="translate(5 14) scale(.85)"><Sneaker color={color} shade={shade} /></G>
-          <G transform="translate(155 14) scale(-.85 .85)"><Sneaker color={color} shade={shade} /></G>
+          <G transform="translate(5 14) scale(.85)"><Shoe color={color} shade={shade} /></G>
+          <G transform="translate(155 14) scale(-.85 .85)"><Shoe color={color} shade={shade} /></G>
         </G>
       );
       break;
@@ -307,6 +403,11 @@ const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boole
           <G transform="translate(151 15) scale(-.88 .88)"><Sock color={color} shade={shade} /></G>
         </G>
       );
+      if (girl) artwork = <G>{artwork}{[false, true].map(mirrored => (
+        <G key={String(mirrored)} transform={mirrored ? (worn ? 'translate(1024 0) scale(-1 1)' : 'translate(160 0) scale(-1 1)') : undefined}>
+          <G transform={worn ? 'translate(310 1254) scale(1.4 1.5)' : 'translate(29 29) scale(.35 .7)'}><Frill color={color} /></G>
+        </G>
+      ))}</G>;
       break;
     case 'headphones':
       artwork = worn ? <WornHeadphoneCups color={color} /> : (
@@ -337,6 +438,7 @@ const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boole
       break;
     case 'bag':
       artwork = worn ? <WornBackpackStraps color={color} /> : <SchoolBackpack color={color} />;
+      if (girl) artwork = <G>{artwork}<G transform={worn ? 'translate(390 771) scale(1.1)' : 'translate(80 111) scale(.8)'}><Flower color={color} /></G></G>;
       break;
   }
 
@@ -355,9 +457,15 @@ const ClothingShape: React.FC<{ item: DressUpItemId; color: string; worn?: boole
   );
 };
 
-export const DressUpItemArt: React.FC<{ item: DressUpItemId; color: string; size: number }> = ({ item, color, size }) => (
+export const DressUpItemArt: React.FC<{ item: DressUpItemId; color: string; size: number; character?: DressUpCharacterId }> = ({ item, color, size, character }) => (
   <Svg width={size} height={size} viewBox="0 0 160 160" accessible={false} pointerEvents="none">
-    <ClothingShape item={item} color={color} />
+    <ClothingShape item={item} color={color} character={character} />
+  </Svg>
+);
+
+export const DressUpCharacterPortrait: React.FC<{ character: DressUpCharacterId; size: number }> = ({ character, size }) => (
+  <Svg width={size} height={size} viewBox="0 0 1024 700" accessible={false} pointerEvents="none">
+    <Image href={CHARACTERS[character]} x={0} y={0} width={1024} height={1536} />
   </Svg>
 );
 
@@ -366,15 +474,18 @@ const WORN_TRANSFORMS: Partial<Record<DressUpItemId, string>> = {
   cap: 'translate(45 -35) scale(5.8 3.4)',
   sunglasses: 'translate(185 190) scale(4.1 3)',
   watch: 'translate(271 934) rotate(25)',
+  hat: 'translate(32 -35) scale(6 3.4)',
 };
 
 // Physical layering keeps socks underneath pants/shoes and the headphone band
 // behind the cap. Only the ear cushions sit in front of the cap and hair. The
 // backpack body is behind the character, with its straps on top of the shirt.
-const OUTFIT_LAYERS: DressUpItemId[] = ['socks', 'pants', 'tshirt', 'shoes', 'gloves', 'cap', 'headphones', 'sunglasses', 'watch', 'bag'];
+const OUTFIT_LAYERS: DressUpItemId[] = ['socks', 'pants', 'tshirt', 'skirt', 'shoes', 'gloves', 'cap', 'hat', 'headphones', 'sunglasses', 'watch', 'bag'];
 const DROP_HINTS: Record<DressUpItemId, { x: number; y: number; width: number; height: number }[]> = {
   tshirt: [{ x: 350, y: 650, width: 324, height: 365 }],
   pants: [{ x: 320, y: 980, width: 390, height: 320 }],
+  skirt: [{ x: 289, y: 974, width: 446, height: 268 }],
+  hat: [{ x: 72, y: 10, width: 880, height: 350 }],
   shoes: [{ x: 225, y: 1380, width: 220, height: 135 }, { x: 585, y: 1380, width: 220, height: 135 }],
   cap: [{ x: 180, y: 35, width: 680, height: 315 }],
   gloves: [{ x: 170, y: 970, width: 140, height: 160 }, { x: 720, y: 970, width: 140, height: 160 }],
@@ -387,11 +498,12 @@ const DROP_HINTS: Record<DressUpItemId, { x: number; y: number; width: number; h
 
 export const DressUpCharacter: React.FC<{
   height: number;
+  character?: DressUpCharacterId;
   outfit: DressUpOutfit;
   activeItem: DressUpItemId;
   isHappy?: boolean;
   showDropHint?: boolean;
-}> = ({ height, outfit, activeItem, isHappy = false, showDropHint = false }) => {
+}> = ({ height, character = 'boy', outfit, activeItem, isHappy = false, showDropHint = false }) => {
   // The cap replaces the hair crown while the fringe and face stay visible.
   const capClip = 'capClip' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const sockClip = 'sockClip' + useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -413,18 +525,18 @@ export const DressUpCharacter: React.FC<{
           <SchoolBackpack color={outfit.bag} showStraps={false} />
         </G>
       )}
-      <Image href={CHARACTER} x={0} y={0} width={1024} height={1536} clipPath={outfit.cap ? 'url(#' + capClip + ')' : undefined} />
+      <Image href={CHARACTERS[character]} x={0} y={0} width={1024} height={1536} clipPath={outfit.cap || outfit.hat ? 'url(#' + capClip + ')' : undefined} />
       {OUTFIT_LAYERS.map(item => (
         <React.Fragment key={item}>
           {item === 'cap' && outfit.headphones && (
             <G id="headphone-band">
-              <WornHeadphoneBand color={outfit.headphones} hasCap={!!outfit.cap} />
+              <WornHeadphoneBand color={outfit.headphones} hasHat={!!(outfit.cap || outfit.hat)} />
             </G>
           )}
           {outfit[item] && (
             <G id={'outfit-' + item} transform={WORN_TRANSFORMS[item]}
               clipPath={item === 'socks' && outfit.shoes ? 'url(#' + sockClip + ')' : undefined}>
-              <ClothingShape item={item} color={outfit[item]} worn />
+              <ClothingShape item={item} color={outfit[item]} character={character} worn />
             </G>
           )}
         </React.Fragment>

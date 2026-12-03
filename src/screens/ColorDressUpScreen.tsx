@@ -7,9 +7,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, runOnJS, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { DressUpCharacter, DressUpItemArt } from '../components/DressUpArt';
-import { createDressUpRounds, DRESS_UP_ITEMS, DressUpColor, DressUpItem, DressUpOutfit } from '../data/dressUpColors';
+import { DressUpSetup } from '../components/DressUpSetup';
+import { createDressUpRounds, getDressUpItems, DressUpCharacterId, DressUpColor, DressUpItem, DressUpOutfit } from '../data/dressUpColors';
 import { playBackgroundMusic, playFeedbackSound, stopAlphabetSong, stopSound } from '../audio/audio';
-import { getDressUpPraise, playDressUpCompletion, playDressUpPraise, playDressUpPrompt, stopDressUpPrompt } from '../audio/dressUpVoice';
+import { getDressUpPraise, playDressUpCompletion, playDressUpPraise, playDressUpPrompt, playDressUpSelection, stopDressUpPrompt } from '../audio/dressUpVoice';
 import { AppSettings, loadSettings } from '../storage/settings';
 import { BaseScreenProps } from '../navigation/types';
 import { startDressUpCelebration } from '../utils/dressUpCelebration';
@@ -18,6 +19,7 @@ type Phase = 'choosing' | 'dressed' | 'complete';
 
 type DraggableClothingProps = {
   item: DressUpItem;
+  character: DressUpCharacterId;
   color: DressUpColor;
   size: number;
   disabled: boolean;
@@ -30,7 +32,7 @@ type DraggableClothingProps = {
 };
 
 const DraggableClothing = React.memo<DraggableClothingProps>(({
-  item, color, size, disabled, isWorn, isWrong, onDragStart, onDragFinish, onDrop, onAccessibleChoose,
+  item, character, color, size, disabled, isWorn, isWrong, onDragStart, onDragFinish, onDrop, onAccessibleChoose,
 }) => {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -82,7 +84,7 @@ const DraggableClothing = React.memo<DraggableClothingProps>(({
           testID={`clothing-${item.id}-${color.id}`}
           style={{ width: size, height: size }}
         >
-          <DressUpItemArt item={item.id} color={color.hex} size={size} />
+          <DressUpItemArt item={item.id} character={character} color={color.hex} size={size} />
         </View>
         </Animated.View>
       </GestureDetector>
@@ -92,11 +94,49 @@ const DraggableClothing = React.memo<DraggableClothingProps>(({
 });
 
 export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ navigation }) => {
+  const [character, setCharacter] = useState<DressUpCharacterId | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      setForeground(state === 'active');
+      if (state !== 'active') stopDressUpPrompt();
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    if (!isFocused) return;
+    let active = true;
+    void stopSound();
+    void stopAlphabetSong();
+    void playBackgroundMusic(false, 'home');
+    void playBackgroundMusic(false, 'play');
+    stopDressUpPrompt();
+    loadSettings().then(loaded => { if (active) setSettings(loaded); });
+    return () => { active = false; stopDressUpPrompt(); };
+  }, [isFocused]);
+  useEffect(() => {
+    if (character || !isFocused || !foreground || !settings?.soundEnabled) return;
+    void playDressUpSelection(true);
+    return () => stopDressUpPrompt();
+  }, [character, foreground, isFocused, settings?.soundEnabled]);
+  return character ? (
+    <ColorDressUpGame key={character} navigation={navigation} character={character} onChooseFriend={() => setCharacter(null)} />
+  ) : (
+    <DressUpSetup onStart={setCharacter} onBack={() => navigation.popTo('WorldMap')} />
+  );
+};
+
+const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigation'> & {
+  character: DressUpCharacterId;
+  onChooseFriend: () => void;
+}> = ({ navigation, character, onChooseFriend }) => {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
-  const [rounds, setRounds] = useState(createDressUpRounds);
+  const [rounds] = useState(() => createDressUpRounds(character));
   const [roundIndex, setRoundIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>('choosing');
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -109,20 +149,21 @@ export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ 
   const promptRequest = useRef(0);
   const bounce = useSharedValue(1);
   const roundVisibility = useSharedValue(1);
+  const items = getDressUpItems(character);
 
   const landscape = width > height;
   const compact = landscape && height < 500;
   const safeHeight = height - insets.top - insets.bottom;
   const shortLayout = landscape && safeHeight < 350;
   const contentHeight = Math.max(180, safeHeight - (compact ? 92 : 128));
-  const characterHeight = Math.max(100, Math.min(stageHeight ? stageHeight - 38 : landscape ? contentHeight - 38 : contentHeight * 0.45, 480));
+  const characterHeight = Math.max(100, Math.min(stageHeight ? stageHeight - 24 : landscape ? contentHeight - 24 : contentHeight * 0.45, 480));
   const clothingSize = Math.max(60, Math.min(landscape ? (width - insets.left - insets.right) * 0.132 : (width - 80) / 3, shortLayout ? 72 : compact ? 110 : 154));
   const availableWidth = width - insets.left - insets.right;
   const progressWidth = landscape
     ? (availableWidth - (compact ? 36 : 48) - (compact ? 16 : 22)) * (1.12 / 2.12)
     : availableWidth - 32;
   const stepIconSize = Math.max(14, Math.min(compact || width < 600 ? 22 : 28,
-    (progressWidth - 4 * (DRESS_UP_ITEMS.length - 1)) / DRESS_UP_ITEMS.length - 9));
+    (progressWidth - 4 * (items.length - 1)) / items.length - 9));
   const showStepLabels = landscape && width >= 1400;
   const round = rounds[roundIndex];
   const itemName = round.item.name === 'T-shirt' ? 'T-shirt' : round.item.name.toLowerCase();
@@ -256,14 +297,6 @@ export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ 
   }, []);
   const handleDragFinish = useCallback(() => setDragging(false), []);
 
-  const restart = () => {
-    locked.current = false;
-    setRounds(createDressUpRounds());
-    setRoundIndex(0);
-    setWrongColor(null);
-    setPhase('choosing');
-  };
-
   const characterStyle = useAnimatedStyle(() => ({
     transform: [{ scale: bounce.value }],
   }));
@@ -293,11 +326,9 @@ export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ 
           <LinearGradient colors={['#E9F3FB', '#EEEAF7']} onLayout={event => setStageHeight(event.nativeEvent.layout.height)} style={[styles.characterStage, !landscape && styles.characterStagePortrait]}>
             <View style={styles.roomWindow}><View style={styles.windowCross} /><View style={styles.windowCrossVertical} /></View>
             <View style={styles.floor} />
-            <Text style={[styles.stageCaption, compact && styles.stageCaptionCompact]}>
-              {phase === 'choosing' ? (dragging ? 'Right here!' : 'Help me get dressed!') : 'A perfect fit!'}
-            </Text>
-            <Animated.View ref={characterRef} collapsable={false} testID="dress-up-character" style={[styles.character, characterStyle]}>
-              <DressUpCharacter height={characterHeight} outfit={outfit} activeItem={round.item.id} isHappy={phase !== 'choosing'} showDropHint={dragging} />
+            <Animated.View ref={characterRef} collapsable={false} testID="dress-up-character"
+              accessible accessibilityLabel={`${character === 'girl' ? 'Girl' : 'Boy'} dress-up character`} style={[styles.character, characterStyle]}>
+              <DressUpCharacter height={characterHeight} character={character} outfit={outfit} activeItem={round.item.id} isHappy={phase !== 'choosing'} showDropHint={dragging} />
             </Animated.View>
           </LinearGradient>
 
@@ -307,7 +338,7 @@ export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ 
                 <Ionicons name="trophy" size={compact ? 44 : 64} color="#DCAA35" />
                 <Text style={[styles.promptTitle, compact && styles.promptTitleCompact]}>Your outfit is ready!</Text>
                 <Text style={styles.message}>You did it! All {rounds.length} items, one great outfit!</Text>
-                <Pressable accessibilityRole="button" onPress={restart} style={styles.nextButton}><Text style={styles.nextText}>Play again</Text><Ionicons name="refresh" size={20} color="#FFFFFF" /></Pressable>
+                <Pressable accessibilityRole="button" onPress={onChooseFriend} style={styles.nextButton}><Text style={styles.nextText}>Play again</Text><Ionicons name="refresh" size={20} color="#FFFFFF" /></Pressable>
                 <Pressable accessibilityRole="button" onPress={() => navigation.popTo('WorldMap')} style={styles.mapButton}><Text style={styles.mapButtonText}>Back to World Map</Text></Pressable>
               </View>
             ) : (
@@ -334,7 +365,7 @@ export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ 
                   </Text>
                   <View style={styles.clothingRow}>
                     {round.choices.map(color => (
-                      <DraggableClothing key={`${roundIndex}-${color.id}`} item={round.item} color={color} size={clothingSize}
+                      <DraggableClothing key={`${roundIndex}-${color.id}`} item={round.item} character={character} color={color} size={clothingSize}
                         disabled={!settings || !isFocused || phase !== 'choosing'} isWorn={phase !== 'choosing' && color.id === round.target.id} isWrong={wrongColor === color.id}
                         onDragStart={handleDragStart} onDragFinish={handleDragFinish} onDrop={handleDrop} onAccessibleChoose={chooseClothing} />
                     ))}
@@ -343,9 +374,9 @@ export const ColorDressUpScreen: React.FC<BaseScreenProps<'ColorDressUp'>> = ({ 
 
                 <View style={[styles.bottomArea, shortLayout && styles.bottomAreaShort]}>
                   <View style={styles.outfitSteps} accessible={false} testID="dress-up-progress">
-                    {DRESS_UP_ITEMS.map((item, index) => (
+                    {items.map((item, index) => (
                       <View key={item.id} testID={`dress-up-step-${item.id}`} style={[styles.outfitStep, phase === 'choosing' && index === roundIndex && styles.currentStep, index < completedCount && styles.completedStep]}>
-                        <DressUpItemArt item={item.id} color={outfit[item.id] ?? '#BDB5AE'} size={stepIconSize} />
+                        <DressUpItemArt item={item.id} character={character} color={outfit[item.id] ?? '#BDB5AE'} size={stepIconSize} />
                         {showStepLabels && <Text style={styles.stepLabel}>{item.name}</Text>}
                       </View>
                     ))}
@@ -384,8 +415,6 @@ const styles = StyleSheet.create({
   windowCross: { position: 'absolute', top: 31, width: 56, height: 4, backgroundColor: '#FFFFFF' },
   windowCrossVertical: { position: 'absolute', left: 26, width: 4, height: 66, backgroundColor: '#FFFFFF' },
   floor: { position: 'absolute', bottom: 0, left: 0, right: 0, height: '21%', backgroundColor: '#DED9EB', borderTopWidth: 3, borderTopColor: '#D3CDE2' },
-  stageCaption: { color: '#68738E', fontWeight: '800', fontSize: 16, paddingTop: 8, paddingBottom: 4, textAlign: 'center' },
-  stageCaptionCompact: { fontSize: 13 },
   character: { alignItems: 'center', justifyContent: 'center' },
   wardrobe: { flex: 1.12, zIndex: 10, justifyContent: 'space-between', paddingVertical: 20 },
   wardrobeCompact: { paddingVertical: 4 },

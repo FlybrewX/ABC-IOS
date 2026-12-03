@@ -4,6 +4,30 @@ import { initAudio } from './audio';
 
 // Static references ensure every prompt is included in native and offline builds.
 const PROMPTS: Record<DressUpItemId, Record<DressUpColor['id'], AudioSource>> = {
+  skirt: {
+    red: require('../../assets/sounds/dress-up/skirt-red.wav'),
+    blue: require('../../assets/sounds/dress-up/skirt-blue.wav'),
+    yellow: require('../../assets/sounds/dress-up/skirt-yellow.wav'),
+    green: require('../../assets/sounds/dress-up/skirt-green.wav'),
+    orange: require('../../assets/sounds/dress-up/skirt-orange.wav'),
+    purple: require('../../assets/sounds/dress-up/skirt-purple.wav'),
+    pink: require('../../assets/sounds/dress-up/skirt-pink.wav'),
+    brown: require('../../assets/sounds/dress-up/skirt-brown.wav'),
+    black: require('../../assets/sounds/dress-up/skirt-black.wav'),
+    white: require('../../assets/sounds/dress-up/skirt-white.wav'),
+  },
+  hat: {
+    red: require('../../assets/sounds/dress-up/hat-red.wav'),
+    blue: require('../../assets/sounds/dress-up/hat-blue.wav'),
+    yellow: require('../../assets/sounds/dress-up/hat-yellow.wav'),
+    green: require('../../assets/sounds/dress-up/hat-green.wav'),
+    orange: require('../../assets/sounds/dress-up/hat-orange.wav'),
+    purple: require('../../assets/sounds/dress-up/hat-purple.wav'),
+    pink: require('../../assets/sounds/dress-up/hat-pink.wav'),
+    brown: require('../../assets/sounds/dress-up/hat-brown.wav'),
+    black: require('../../assets/sounds/dress-up/hat-black.wav'),
+    white: require('../../assets/sounds/dress-up/hat-white.wav'),
+  },
   tshirt: {
     red: require('../../assets/sounds/dress-up/tshirt-red.wav'),
     blue: require('../../assets/sounds/dress-up/tshirt-blue.wav'),
@@ -138,6 +162,7 @@ const PRAISES = [
   { text: 'You found it!', source: require('../../assets/sounds/dress-up/you-found-it.wav') },
 ] as const;
 const COMPLETION: AudioSource = require('../../assets/sounds/dress-up/outfit-ready.wav');
+const CHARACTER_CHOICE: AudioSource = require('../../assets/sounds/dress-up/choose-character.wav');
 
 export const getDressUpPraise = (step: number): string => PRAISES[step % PRAISES.length].text;
 
@@ -244,6 +269,9 @@ export const playDressUpPrompt = (
 
 export const playDressUpCompletion = (enabled = true): Promise<void> =>
   playRecordedVoice(COMPLETION, enabled);
+
+export const playDressUpSelection = (enabled = true): Promise<void> =>
+  playRecordedVoice(CHARACTER_CHOICE, enabled);
 
 // Use the outfit step to keep spoken and visible praise together after resume.
 // onFinished runs after playback (or an unavailable/muted recording), never on

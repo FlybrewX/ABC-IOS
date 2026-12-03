@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--checkpoint', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--cache', type=Path, required=True)
+parser.add_argument('--recognizer', type=Path, help='Optional local faster-whisper model directory')
 args = parser.parse_args()
 for name, directory in [('HF_HOME', 'hf-cache'), ('TORCH_HOME', 'torch-cache'), ('NUMBA_CACHE_DIR', 'numba-cache')]:
     os.environ.setdefault(name, str(args.cache / directory))
@@ -34,7 +35,8 @@ REFERENCES = ['intro_play.mp3', 'intro_bubblePop.mp3', 'intro_imageMode.mp3']
 COLORS = ['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink', 'brown', 'black', 'white']
 # Preserve item indices for existing generation seeds. Gameplay puts watch before bag.
 ITEMS = [('tshirt', 'T-shirt'), ('pants', 'pants'), ('shoes', 'shoes'), ('cap', 'cap'), ('gloves', 'gloves'), ('socks', 'socks'),
-         ('headphones', 'headphones'), ('sunglasses', 'sunglasses'), ('bag', 'bag'), ('watch', 'watch')]
+         ('headphones', 'headphones'), ('sunglasses', 'sunglasses'), ('bag', 'bag'), ('watch', 'watch'),
+         ('skirt', 'skirt'), ('hat', 'hat')]
 PROMPTS = [
     {'file': item + '-' + color + '.wav', 'item': item, 'color': color,
      'text': 'Find the ' + color + ' ' + label + '.',
@@ -59,6 +61,8 @@ PROMPTS.extend({'file': name, 'kind': 'praise', 'text': text,
                for index, (name, text) in enumerate(PRAISE))
 PROMPTS.append({'file': 'outfit-ready.wav', 'kind': 'completion',
                 'text': 'You did it! Your outfit is ready!', 'seed': 2026106000})
+PROMPTS.append({'file': 'choose-character.wav', 'kind': 'setup',
+                'text': 'Choose a boy or girl.', 'seed': 2026110400, 'max_seconds': 4})
 
 torch.set_num_threads(6)
 torch.set_num_interop_threads(2)
@@ -86,7 +90,7 @@ speaker = model.ve.embeds_from_wavs([reference], sample_rate=24000)[0]
 # The source already has consistent volume. Keeping it avoids float64 promotion
 # in the optional upstream loudness normalizer with recent NumPy releases.
 model.prepare_conditionals(str(reference_path), norm_loudness=False)
-recognizer = WhisperModel('base.en', device='cpu', compute_type='int8', cpu_threads=4,
+recognizer = WhisperModel(str(args.recognizer) if args.recognizer else 'base.en', device='cpu', compute_type='int8', cpu_threads=4,
                          download_root=str(args.cache / 'whisper'), local_files_only=True)
 manifest_path = args.output / 'manifest.json'
 manifest = {

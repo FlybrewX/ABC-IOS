@@ -1226,6 +1226,237 @@
       "seconds": 1.8,
       "speaker_similarity": 0.9089,
       "sha256": "f511c4203c6a3e6b338e40622fc12529cf36b2a2841aaa467740d4c9546f9adb"
+    },
+    {
+      "file": "skirt-red.wav",
+      "item": "skirt",
+      "color": "red",
+      "text": "Find the red skirt.",
+      "seed": 2026103600,
+      "transcript": "Find the red skirt!",
+      "seconds": 1.76,
+      "speaker_similarity": 0.8413,
+      "sha256": "c995fef68876b0feef5d2f014464e7d0e1cb8ccd8acea6b2425b6513e00298b2"
+    },
+    {
+      "file": "skirt-blue.wav",
+      "item": "skirt",
+      "color": "blue",
+      "text": "Find the blue skirt.",
+      "seed": 2026103605,
+      "transcript": "Find the blue skirt.",
+      "seconds": 1.84,
+      "speaker_similarity": 0.8868,
+      "sha256": "222a9411c27dff37a2e804ad9eb1fc5305bec81e48c010e291404a41cc27fd9f"
+    },
+    {
+      "file": "skirt-yellow.wav",
+      "item": "skirt",
+      "color": "yellow",
+      "text": "Find the yellow skirt.",
+      "seed": 2026103610,
+      "transcript": "Find the yellow skirt.",
+      "seconds": 1.76,
+      "speaker_similarity": 0.8449,
+      "sha256": "7ca60136bc3c4f16475716a562e9d963699b3bcc72b1876c62b67b7d9f3dc505"
+    },
+    {
+      "file": "skirt-green.wav",
+      "item": "skirt",
+      "color": "green",
+      "text": "Find the green skirt.",
+      "seed": 2026103615,
+      "transcript": "Find the green skirt.",
+      "seconds": 1.72,
+      "speaker_similarity": 0.8347,
+      "sha256": "04b2f7033f11a5a6d25bf1086b379fcef39beea4124be5212958454ad5ec6549"
+    },
+    {
+      "file": "skirt-orange.wav",
+      "item": "skirt",
+      "color": "orange",
+      "text": "Find the orange skirt.",
+      "seed": 2026103620,
+      "transcript": "Find the orange skirt.",
+      "seconds": 1.56,
+      "speaker_similarity": 0.8455,
+      "sha256": "1259b3b209388334e8884edf02da33bbcd1a09e66247adba7ffdb4a19df4c343"
+    },
+    {
+      "file": "skirt-purple.wav",
+      "item": "skirt",
+      "color": "purple",
+      "text": "Find the purple skirt.",
+      "seed": 2026103625,
+      "transcript": "Find the purple skirt.",
+      "seconds": 1.48,
+      "speaker_similarity": 0.8551,
+      "sha256": "c23b7fe0fee1f5d48cd2244c4f46f874be5de0de652bb0c70433ba300568c81e"
+    },
+    {
+      "file": "skirt-pink.wav",
+      "item": "skirt",
+      "color": "pink",
+      "text": "Find the pink skirt.",
+      "seed": 2026103630,
+      "transcript": "Find the pink skirt!",
+      "seconds": 1.4,
+      "speaker_similarity": 0.8846,
+      "sha256": "5977fc95f8c73e51dcece22551e879583f0a27f716f89237076167a17dbad51c"
+    },
+    {
+      "file": "skirt-brown.wav",
+      "item": "skirt",
+      "color": "brown",
+      "text": "Find the brown skirt.",
+      "seed": 2026103635,
+      "transcript": "Find the brown skirt.",
+      "seconds": 1.8,
+      "speaker_similarity": 0.8643,
+      "sha256": "3a1ce71eb4fd8ebf15e081ddc5c8ee4588269d0a8f9c0ed0c9355749c366ae9b"
+    },
+    {
+      "file": "skirt-black.wav",
+      "item": "skirt",
+      "color": "black",
+      "text": "Find the black skirt.",
+      "seed": 2026103640,
+      "transcript": "Find the black skirt.",
+      "seconds": 1.76,
+      "speaker_similarity": 0.8634,
+      "sha256": "ac0352e7a3d394a89bb3d6df472763cda43039767f0b8cb3aa0db7497d0095c8"
+    },
+    {
+      "file": "skirt-white.wav",
+      "item": "skirt",
+      "color": "white",
+      "text": "Find the white skirt.",
+      "seed": 2026103645,
+      "transcript": "Find the white skirt.",
+      "seconds": 1.84,
+      "speaker_similarity": 0.9055,
+      "sha256": "17db355541efb31d405e5a71175e99b85aefbcd11ffda3aadc3517a1b8b63fa4"
+    },
+    {
+      "file": "choose-character.wav",
+      "kind": "setup",
+      "text": "Choose a boy or girl.",
+      "seed": 2026110400,
+      "max_seconds": 4,
+      "transcript": "Choose a boy or girl!",
+      "seconds": 1.68,
+      "speaker_similarity": 0.8432,
+      "sha256": "2c6719f23630bba5373b678223e9f8fa04fd7b829a746a6cba1a971c36dba1f4"
+    },
+    {
+      "file": "hat-red.wav",
+      "item": "hat",
+      "color": "red",
+      "text": "Find the red hat.",
+      "seed": 2026103700,
+      "transcript": "Find the red hat.",
+      "seconds": 1.68,
+      "speaker_similarity": 0.8087,
+      "sha256": "1d6d6581ab29c840a3d08259cde908018d68f9df88502cbd7f813a29ae36472d"
+    },
+    {
+      "file": "hat-blue.wav",
+      "item": "hat",
+      "color": "blue",
+      "text": "Find the blue hat.",
+      "seed": 2026103705,
+      "transcript": "Find the blue hat.",
+      "seconds": 1.68,
+      "speaker_similarity": 0.8513,
+      "sha256": "cc664e730195c521541fcb383f376219ab9d9d2e3f16c79351696fb1c64f75e7"
+    },
+    {
+      "file": "hat-yellow.wav",
+      "item": "hat",
+      "color": "yellow",
+      "text": "Find the yellow hat.",
+      "seed": 2026103710,
+      "transcript": "Find the yellow hat.",
+      "seconds": 1.64,
+      "speaker_similarity": 0.8598,
+      "sha256": "042b1d7ebcb23466f8c51604a9ea68c3d6cdcf4313f2961c59688914e501d3ab"
+    },
+    {
+      "file": "hat-green.wav",
+      "item": "hat",
+      "color": "green",
+      "text": "Find the green hat.",
+      "seed": 2026103715,
+      "transcript": "Find the green hat.",
+      "seconds": 1.6,
+      "speaker_similarity": 0.9023,
+      "sha256": "eb05b72c7489ea370beeda961ec1fb6eafc74025fae0ee0de3c0f326fa82fec7"
+    },
+    {
+      "file": "hat-orange.wav",
+      "item": "hat",
+      "color": "orange",
+      "text": "Find the orange hat.",
+      "seed": 2026103720,
+      "transcript": "Find the orange hat.",
+      "seconds": 1.76,
+      "speaker_similarity": 0.8827,
+      "sha256": "9c2dd673a34031a006cffddb285b28e8a7987cb3af6b4e51d8e27b119584276b"
+    },
+    {
+      "file": "hat-purple.wav",
+      "item": "hat",
+      "color": "purple",
+      "text": "Find the purple hat.",
+      "seed": 2026103725,
+      "transcript": "Find the purple hat.",
+      "seconds": 1.8,
+      "speaker_similarity": 0.8807,
+      "sha256": "4eb3ae925914bb1cb1adc889a385c2fbec74ad4833c62ed73b30ce796842bccc"
+    },
+    {
+      "file": "hat-pink.wav",
+      "item": "hat",
+      "color": "pink",
+      "text": "Find the pink hat.",
+      "seed": 2026103730,
+      "transcript": "Find the pink hat.",
+      "seconds": 1.68,
+      "speaker_similarity": 0.8808,
+      "sha256": "83e5d7570edf82fd6aeedff94b35f72570b3491eb0a5eb046275e090135e4810"
+    },
+    {
+      "file": "hat-brown.wav",
+      "item": "hat",
+      "color": "brown",
+      "text": "Find the brown hat.",
+      "seed": 2026103735,
+      "transcript": "Find the brown hat.",
+      "seconds": 1.76,
+      "speaker_similarity": 0.8989,
+      "sha256": "cdc01d34b5dac5d1a659dbfdd09b5ae2f16ba0f8fda757581f6f1ee847117490"
+    },
+    {
+      "file": "hat-black.wav",
+      "item": "hat",
+      "color": "black",
+      "text": "Find the black hat.",
+      "seed": 2026103740,
+      "transcript": "Find the black hat.",
+      "seconds": 1.72,
+      "speaker_similarity": 0.8769,
+      "sha256": "527a1f86224356122f0acae3f48b8c291a75d0515ac9cb6c9ed70895cbcfb01d"
+    },
+    {
+      "file": "hat-white.wav",
+      "item": "hat",
+      "color": "white",
+      "text": "Find the white hat.",
+      "seed": 2026103745,
+      "transcript": "Find the white hat.",
+      "seconds": 1.76,
+      "speaker_similarity": 0.9007,
+      "sha256": "dede764d1a64b737347022a395724696f7feef5a5158a7653103aa34659158c4"
     }
   ]
 }

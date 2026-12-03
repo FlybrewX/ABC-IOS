@@ -1,6 +1,6 @@
 # Color Closet voice recordings
 
-These 100 local prompts cover ten clothing/accessory types and ten colors. Each file is named
+These 120 local prompts cover twelve clothing/accessory types and ten colors. Each file is named
 `<item>-<color>.wav` and says `Find the <color> <item>.`
 Correct choices rotate through nine short recordings: **Good job!**, **Well done!**,
 **You did it!**, **Great listening!**, **That's right!**, **Nice work!**,
@@ -8,10 +8,20 @@ Correct choices rotate through nine short recordings: **Good job!**, **Well done
 matches the recording, and the phrases cycle across the ten outfit steps.
 `outfit-ready.wav` says **You did it! Your outfit is ready!** at completion.
 All praise uses the same girl's voice as the color-and-item prompts instead of
-the shared correct-answer cheer. The complete pack contains 110 recordings.
+the shared correct-answer cheer. The complete pack contains 131 recordings.
 
 The items are T-shirt, pants, socks, shoes, cap, gloves, headphones, sunglasses,
-watch, and bag, presented in that order. The child chooses among three colors per step.
+watch, and bag, presented in that order for Boy. Girl uses a skirt in place of pants
+and a flower sunhat in place of the cap, with her own top, shoes, socks, and bag details.
+The child chooses among three colors per step. The new skirt and hat prompts use the
+same voice references and speech-verification process as the original pack.
+
+Color Closet first asks the child to choose Boy or Girl and tap Start.
+`choose-character.wav` says **Choose a boy or girl.** in the same girl's voice,
+once on entering character selection when sound is enabled. Selection narration
+stops when starting, leaving, or backgrounding, and plays again when returning to selection.
+No color prompt plays until the outfit game starts. Play again returns to character
+selection and cancels any active prompt or celebration.
 
 The whole pack's voice was matched locally from the girl's existing mode-intro
 recordings (`intro_play.mp3`, `intro_bubblePop.mp3`, `intro_imageMode.mp3`) in `assets/sounds`,
