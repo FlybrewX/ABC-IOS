@@ -40,6 +40,7 @@ import { spacing } from '../theme/spacing';
 import { getIsCompactLandscape, isPad } from '../utils/device';
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
+import { cheerOnCorrect } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { Confetti } from '../components/WinCelebration';
 
@@ -411,6 +412,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
       // Reward with the word itself ("Umbrella!").
       clearPromptTimeout();
       promptTimeout.current = setTimeout(() => playWordSound(currentLetter, soundEnabled), 400);
+      const cheer = cheerOnCorrect(soundEnabled, 1450);
       setMatches(nextMatches);
       setUsedLetters(newUsed);
       setIsRoundLocked(true);
@@ -428,7 +430,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 
       successTimeout.current = setTimeout(() => {
         startRound(newUsed, nextMatches);
-      }, 1800);
+      }, 1800 + cheer);
       return;
     }
 

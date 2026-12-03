@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { LETTER_IMAGES } from '../data/letterImages';
@@ -87,6 +88,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
       later(() => {
         playLetterSound('correct', soundEnabled);
         later(() => playWordSound(card.letter, soundEnabled), 350);
+        if (nextMatched.length < pairs) cheerOnCorrect(soundEnabled, 1400);
         setMatched(nextMatched);
         setOpen([]);
         busy.current = false;
@@ -95,6 +97,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
           const nextLevel = Math.min(level + 1, MEMORY_MAX_LEVEL);
           later(() => {
             playSparkleSound(soundEnabled);
+            playCheer(soundEnabled, 250);
             setBanner(nextLevel > level ? `Level ${nextLevel}!` : 'You found them all!');
           }, 1300);
           later(() => {

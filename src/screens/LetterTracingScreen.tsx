@@ -35,6 +35,7 @@ import {
 } from '../audio/audio';
 import * as Haptics from 'expo-haptics';
 import { Confetti } from '../components/WinCelebration';
+import { cheerOnCorrect } from '../audio/praise';
 import { loadSettings, AppSettings } from '../storage/settings';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
@@ -500,6 +501,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
         setTimeout(() => playLetterSound(currentLetter, soundEnabled), 450);
         setTimeout(() => playWordSound(currentLetter, soundEnabled), 1250);
         setTimeout(() => playSparkleSound(soundEnabled), 300);
+        const cheer = cheerOnCorrect(soundEnabled, 2250);
 
         setTimeout(() => {
           if (letterIndex + 1 >= gameLetters.length) {
@@ -509,7 +511,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
             setScore(s => s + 1);
             setLetterIndex(i => i + 1);
           }
-        }, 2300);
+        }, 2300 + cheer);
       } else {
         setCurrentStrokeIndex(nextStroke);
       }

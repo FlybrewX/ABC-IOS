@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
@@ -108,6 +109,8 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     return { x: areaX - cookie - gap / 2 + col * (cookie + gap), y: areaY - cookie - gap / 2 + row * (cookie + gap) };
   };
 
+  const nextFedWillFinish = (n: number) => n >= feedsNeeded;
+
   const feed = useCallback((letter: string) => {
     if (!round || busy.current) return;
     busy.current = true;
@@ -117,6 +120,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     recordLetter(round.target);
     playLetterSound('correct', soundEnabled);
     later(() => playWordSound(round.target, soundEnabled), 500);
+    const cheer = nextFedWillFinish(fed + 1) ? 0 : cheerOnCorrect(soundEnabled, 1550);
     const nextFed = fed + 1;
     setFed(nextFed);
     if (nextFed >= feedsNeeded) {
@@ -125,6 +129,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
       later(() => {
         setEvent({ type: 'party', id: Date.now() });
         playSparkleSound(soundEnabled);
+        playCheer(soundEnabled, 300);
         setBanner(nextLevel > level ? `Level ${nextLevel}!` : 'So full! Yum!');
       }, 900);
       later(() => {
@@ -134,7 +139,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
         nextRound(nextLevel, 0, round.target);
       }, 3000);
     } else {
-      later(() => nextRound(level, nextFed, round.target), 2200);
+      later(() => nextRound(level, nextFed, round.target), 2200 + cheer);
     }
   }, [fed, feedsNeeded, level, nextRound, round, soundEnabled]);
 

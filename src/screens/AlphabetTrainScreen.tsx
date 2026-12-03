@@ -14,6 +14,7 @@ import Animated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
+import { playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
@@ -111,6 +112,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     later(() => {
       setReading(null);
       drive.value = withTiming(sw * 1.2, { duration: 1300, easing: Easing.in(Easing.cubic) });
+      playCheer(soundEnabled, 150);
     }, readTime);
     const nextDone = done + 1;
     later(() => {

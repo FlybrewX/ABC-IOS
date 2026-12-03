@@ -45,6 +45,7 @@ const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
 import { LETTER_IMAGES } from '../data/letterImages';
+import { cheerOnCorrect } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 // Initial layout values for StyleSheet (static)
@@ -529,6 +530,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     playLetterSound('correct', settings.soundEnabled);
     voiceTimers.current.push(setTimeout(() => playLetterSound(letter, settings.soundEnabled), 450));
     voiceTimers.current.push(setTimeout(() => playWordSound(letter, settings.soundEnabled), 1500));
+    cheerOnCorrect(settings.soundEnabled, 2600);
     
     const nextIdx = ALPHABET.indexOf(letter) + 1;
     if (nextIdx < ALPHABET.length) {

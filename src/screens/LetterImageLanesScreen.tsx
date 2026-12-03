@@ -68,6 +68,7 @@ const getWordForLetter = (letter: string) =>
 
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { Confetti } from '../components/WinCelebration';
 
@@ -355,6 +356,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
       setGameComplete(true);
       celebrateWin('lanes');
       playSparkleSound(soundEnabled);
+      playCheer(soundEnabled, 300);
       setSelectedLetter(null);
       return;
     }
@@ -393,6 +395,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
       playSparkleSound(soundEnabled);
       clearTimeoutRef(promptWordTimeout);
       promptWordTimeout.current = setTimeout(() => playWordSound(imageLetter, soundEnabled), 450);
+      cheerOnCorrect(soundEnabled, 1450);
 
       setMatchedLetters(prev => {
         const next = [...prev, imageLetter];

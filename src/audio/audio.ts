@@ -1,4 +1,5 @@
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
+import { cancelCheer } from './praise';
 
 let currentSound: AudioPlayer | null = null;
 let homeBgPlayer: AudioPlayer | null = null;
@@ -391,6 +392,7 @@ export const playScreenIntro = async (
 };
 
 export const stopSound = async () => {
+  cancelCheer();
   clearPendingScreenIntro();
   if (currentSound) {
     try {

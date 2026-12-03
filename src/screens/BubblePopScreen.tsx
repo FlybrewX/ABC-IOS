@@ -60,6 +60,7 @@ const WIN_TARGET = 10;
 
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, recordLetter } from '../storage/progress';
+import { cheerOnCorrect } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { Confetti } from '../components/WinCelebration';
 
@@ -270,6 +271,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
       playSparkleSound(soundEnabled);
       setScore(s => s + 1);
       setMisses(0);
+      const cheer = cheerOnCorrect(soundEnabled, 350);
       const popId = Math.random().toString(36).substring(7);
       setWrongBooms(prev => [...prev, {
         id: popId, x: bubble.x, y: yValues[bubble.yIndex].value, size: bubble.size, kind: 'pop', letter: bubble.letter,
@@ -296,7 +298,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
           playLetterSound(next, soundEnabled);
           resetBubbles(next);
         }
-      }, 1000);
+      }, 1000 + cheer);
     } else {
       triggerWrongPop(bubble);
     }

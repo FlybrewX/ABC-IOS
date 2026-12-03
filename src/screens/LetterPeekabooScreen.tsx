@@ -23,6 +23,7 @@ import {
   playWordSound,
   stopSound,
 } from '../audio/audio';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { PeekabooDoor } from '../components/PeekabooDoor';
 import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { LETTER_IMAGES } from '../data/letterImages';
@@ -186,6 +187,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
           setPhase('complete');
           celebrateWin('peekaboo');
           playSparkleSound(soundEnabled);
+          playCheer(soundEnabled, 300);
         } else {
           startRound();
         }
@@ -224,6 +226,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
     playSparkleSound(soundEnabled);
     // "Peekaboo! ... Apple!"
     retryTimer.current = setTimeout(() => playWordSound(targetLetter, soundEnabled), 500);
+    cheerOnCorrect(soundEnabled, 1450);
   };
 
   const lastOpened = opened[opened.length - 1];
