@@ -167,7 +167,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, rout
             onPress={() => setActiveTab('subs')}
           >
             <Ionicons name={PAID_UNLOCK_ENABLED ? 'key-outline' : 'lock-open-outline'} size={20} color={activeTab === 'subs' ? colors.primary : colors.textLight} />
-            <Text style={[styles.tabText, activeTab === 'subs' && styles.activeTabText]}>'Access'</Text>
+            <Text style={[styles.tabText, activeTab === 'subs' && styles.activeTabText]}>Access</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
