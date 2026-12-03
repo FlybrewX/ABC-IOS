@@ -832,6 +832,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
                   collapsable={false}
                   style={[
                     styles.targetSlot,
+                    // Size from this screen, so 13 slots fit per row on every device.
+                    { width: TARGET_SIZE, height: TARGET_SIZE + (isPad ? 15 : 10) },
                     placedLetters.includes(letter) && { borderColor: letterColor, borderStyle: 'solid' },
                     placedLetters.includes(letter) && { backgroundColor: letterColor + '15' },
                     isWinHighlight && { 

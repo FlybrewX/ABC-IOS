@@ -131,20 +131,22 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
   const letterSize = useMemo(
     () => (
       isCompactLandscape
-        ? Math.min(66, Math.max(48, Math.floor(width * 0.11)))
+        ? Math.min(66, Math.max(44, Math.floor(width * 0.11)), Math.floor(availableHeight * 0.16))
         : Math.min(isPad ? 96 : 70, Math.max(52, Math.floor(width * 0.14)))
     ),
-    [isCompactLandscape, width]
+    [availableHeight, isCompactLandscape, width]
   );
   const imageSize = useMemo(
     () => (
       isCompactLandscape
-        ? Math.max(88, Math.min(availableHeight * 0.28, width * 0.22, 132))
+        ? Math.max(64, Math.min(availableHeight * 0.24, width * 0.22, 132))
         : Math.min(availableHeight * 0.24, width * 0.38, isPad ? 300 : 160)
     ),
     [availableHeight, isCompactLandscape, width]
   );
-  const dropZoneHeight = isCompactLandscape ? 100 : isPad ? 160 : 96;
+  const dropZoneHeight = isCompactLandscape
+    ? Math.round(Math.max(56, Math.min(100, availableHeight * 0.17)))
+    : isPad ? 160 : 96;
   const dropZoneWidth = isCompactLandscape
     ? Math.min(width * 0.65, 380)
     : Math.min(width * 0.85, isPad ? 600 : 500);
@@ -593,7 +595,14 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
                   {isRoundLocked ? (
                     <Text style={styles.fullWordValue}>{currentWord}</Text>
                   ) : (
-                    <Text style={[styles.hintValue, isCompactLandscape && styles.hintValueCompact]}>{wordHint}</Text>
+                    <>
+                      {/* Dashed blank where the missing first letter goes: "_ mbrella" */}
+                      <View
+                        style={[styles.blankLetter, isCompactLandscape && styles.blankLetterCompact]}
+                        accessibilityLabel="missing letter"
+                      />
+                      <Text style={[styles.hintValue, isCompactLandscape && styles.hintValueCompact]}>{wordHint}</Text>
+                    </>
                   )}
                 </View>
               </Animated.View>
@@ -863,6 +872,18 @@ const styles = StyleSheet.create({
   wordRowCompact: {
     minHeight: 28,
   },
+  blankLetter: {
+    width: isPad ? 34 : 26,
+    height: isPad ? 40 : 30,
+    marginRight: 4,
+    marginBottom: 2,
+    borderRadius: 8,
+    borderWidth: 2.5,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    backgroundColor: colors.primary + '12',
+  },
+  blankLetterCompact: { width: 20, height: 24 },
   hintValue: {
     fontSize: isPad ? 36 : 26,
     fontWeight: '900',
