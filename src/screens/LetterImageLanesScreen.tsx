@@ -71,6 +71,7 @@ import { celebrateWin, recordLetter } from '../storage/progress';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { HelpButton, useGuide } from '../components/GameGuide';
 import { Confetti } from '../components/WinCelebration';
 
 export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'>> = ({ navigation, route }) => {
@@ -88,6 +89,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
   const [wrongLetterCard, setWrongLetterCard] = useState<string | null>(null);
   const [score, setScore] = useState(0);
   const [gameComplete, setGameComplete] = useState(false);
+  const guide = useGuide(`${score}-${matchedLetters.length}`);
 
   const [hoveredImage, setHoveredImage] = useState<string | null>(null);
 
@@ -271,8 +273,9 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
   }, [letters, score]);
 
   const tutorialLine = useMemo(() => {
-    if (score !== 0 || matchedLetters.length > 0 || !letters.length) return null;
-    const firstLetter = letters[0]?.letter;
+    if (!letters.length || gameComplete) return null;
+    if ((score !== 0 || matchedLetters.length > 0) && !guide.show) return null;
+    const firstLetter = letters.find(l => !matchedLetters.includes(l.letter))?.letter;
     if (!firstLetter) return null;
     const lCoord = letterCoords.current[firstLetter];
     const iCoord = imageCoords.current[firstLetter];
@@ -283,7 +286,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
       x2: iCoord.x,
       y2: iCoord.y + iCoord.h / 2,
     };
-  }, [letters, matchedLetters.length, score, tutorialTick]);
+  }, [gameComplete, guide.show, letters, matchedLetters, score, tutorialTick]);
 
   useEffect(() => {
     if (tutorialLine) {
@@ -516,7 +519,10 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
-            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+            <View style={styles.headerSide}>
+              <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+              <HelpButton onPress={() => { playScreenIntro('imageLanes', soundEnabled); guide.replay(); }} compact={isCompactLandscape} />
+            </View>
             <View style={styles.headerCopy}>
               <Text style={[styles.title, isCompactLandscape && styles.titleCompact]}>Image Lanes</Text>
               <Text style={[styles.subtitle, isCompactLandscape && styles.subtitleCompact]}>
@@ -730,6 +736,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
 };
 
 const styles = StyleSheet.create({
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   container: {
     flex: 1,
   },

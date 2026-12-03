@@ -15,6 +15,7 @@ import { BaseScreenProps } from '../navigation/types';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 import { WinCelebration } from '../components/WinCelebration';
 import { LETTER_IMAGES } from '../data/letterImages';
 import {
@@ -35,7 +36,8 @@ const LETTER_COLORS = ['#FF6B7F', '#4FA8FF', '#FFB13D', '#3FCB8E', '#A07CFF', '#
 const letterColor = (letter: string) => LETTER_COLORS[(letter.charCodeAt(0) - 65) % LETTER_COLORS.length];
 
 export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ navigation }) => {
-  const { soundEnabled, wins, ready, isFocused } = useGameSession('memory');
+  const { soundEnabled, wins, ready, isFocused, playIntro } = useGameSession('memory', 'memory');
+  const guide = useGuide();
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [level, setLevel] = useState(1);
   const [deck, setDeck] = useState<MemoryCard[]>([]);
@@ -72,6 +74,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
   const found = matched.length;
 
   const flip = (card: MemoryCard) => {
+    guide.poke();
     if (busy.current || open.includes(card.id) || matched.includes(card.letter) || banner) return;
     if (card.kind === 'letter') playLetterSound(card.letter, soundEnabled);
     else playWordSound(card.letter, soundEnabled);
@@ -129,13 +132,29 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
   ));
   const cardW = Math.floor(cardH * 0.78);
 
+  // The guide taps a hidden card; with one card open, it points at that card's partner.
+  const firstOpen = open.length === 1 ? deck.find(c => c.id === open[0]) : undefined;
+  const guideIndex = firstOpen
+    ? deck.findIndex(c => c.id !== firstOpen.id && c.letter === firstOpen.letter)
+    : deck.findIndex(c => !matched.includes(c.letter) && !open.includes(c.id));
+  const gridW = cols * cardW + (cols - 1) * gap;
+  const gridH = rows * cardH + (rows - 1) * gap;
+  const handAt = guideIndex >= 0 && cardH > 0 ? {
+    x: (stage.width - gridW) / 2 + (guideIndex % cols) * (cardW + gap) + cardW / 2,
+    y: (stage.height - gridH) / 2 + Math.floor(guideIndex / cols) * (cardH + gap) + cardH * 0.55,
+  } : null;
+  const help = () => { playIntro(); guide.replay(); };
+
   return (
     <LinearGradient colors={['#EAF3FF', '#F6EEFF']} style={styles.container}>
       <View style={[styles.blob, { top: -70, left: -50, backgroundColor: '#FFE3A3' }]} />
       <View style={[styles.blob, { bottom: -80, right: -60, backgroundColor: '#D7F2FF' }]} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
-          <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+          <View style={styles.headerSide}>
+            <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+            <HelpButton onPress={help} compact={!isPad} />
+          </View>
           <View style={styles.titleRow}>
             <Text style={styles.title}>Memory Cards</Text>
             <View style={styles.levelChip}><Text style={styles.levelText}>Level {level}</Text></View>
@@ -160,6 +179,7 @@ export const MemoryCardsScreen: React.FC<BaseScreenProps<'MemoryCards'>> = ({ na
               ))}
             </View>
           )}
+          <GuideHand from={handAt} visible={guide.show && open.length < 2 && !banner} />
         </View>
       </SafeAreaView>
       <TodayLetterBadge letter={open.length ? deck.find(c => c.id === open[open.length - 1])?.letter : null} />
@@ -232,6 +252,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.6 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12 },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   title: { fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#2F4A6B' },
   levelChip: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2, borderColor: '#D6E4F5' },

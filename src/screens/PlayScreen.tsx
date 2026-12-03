@@ -50,6 +50,7 @@ import { TodayLetterBadge } from '../components/TodayLetterBadge';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { HelpButton, useGuide } from '../components/GameGuide';
 
 // Initial layout values for StyleSheet (static)
 const width = SCREEN_WIDTH;
@@ -154,6 +155,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
     return () => chunkTimers.current.forEach(clearTimeout);
   }, []);
   const [draggingLetter, setDraggingLetter] = useState<string | null>(null);
+  // Touch & Move's finger shows on the first letter, and again after a quiet spell or from "?".
+  const guide = useGuide(`${placedLetters.length}-${draggingLetter ?? ''}`);
   const [songFinished, setSongFinished] = useState(false);
   const [playAgainVisible, setPlayAgainVisible] = useState(false);
   const [isWinSongActive, setIsWinSongActive] = useState(false);
@@ -732,13 +735,13 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
   }));
 
   const fingerGuideItem = useMemo(() => {
-    if (placedLetters.length !== 0) return null;
+    if (placedLetters.length !== 0 && !guide.show) return null;
     if (!unplacedLetters.length || draggingLetter || isWinning || isWinSongActive || !isLayoutReady) return null;
     const item = unplacedLetters.find(i => i.letter === nextExpected) ?? unplacedLetters[0];
     const target = targetLayouts.current[item.letter];
     if (!target) return null;
     return { item, target };
-  }, [placedLetters.length, unplacedLetters, draggingLetter, isWinning, isWinSongActive, isLayoutReady, nextExpected]);
+  }, [placedLetters.length, guide.show, unplacedLetters, draggingLetter, isWinning, isWinSongActive, isLayoutReady, nextExpected]);
 
   const fingerStartX = fingerGuideItem ? fingerGuideItem.item.x + LETTER_SIZE / 2 : 0;
   const fingerStartY = fingerGuideItem ? fingerGuideItem.item.y + LETTER_SIZE / 2 : 0;
@@ -841,7 +844,10 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.header}>
             {(!isWinning || songFinished) && (
-              <GameBackButton onPress={() => navigation.goBack()} />
+              <View style={styles.headerSide}>
+                <GameBackButton onPress={() => navigation.goBack()} />
+                <HelpButton onPress={() => { playScreenIntro('play', settings.soundEnabled); guide.replay(); }} />
+              </View>
             )}
             <View style={styles.headerCenter}>
               <Text style={styles.headerTitle}>ABC Learning</Text>
@@ -1309,6 +1315,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 5,
   },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   fingerGuide: {
     position: 'absolute',
     zIndex: 500,

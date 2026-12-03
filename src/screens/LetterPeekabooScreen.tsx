@@ -26,6 +26,7 @@ import {
 import { cheerOnCorrect, playCheer } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { PeekabooDoor } from '../components/PeekabooDoor';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 import { ALPHABET, ALPHABET_DATA } from '../data/letters';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { BaseScreenProps } from '../navigation/types';
@@ -82,6 +83,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
   const [score, setScore] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [opened, setOpened] = useState<string[]>([]);
+  const guide = useGuide(`${score}-${opened.length}`);
   const [focusedControl, setFocusedControl] = useState<'back' | 'hear' | 'map' | 'replay' | null>(null);
   const usedLetters = useRef(new Set<string>());
   const openedLetters = useRef(new Set<string>());
@@ -350,6 +352,15 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
               />
             );
           })}
+          {(() => {
+            const at = round.doors.findIndex(d => d.letter === targetLetter);
+            return (
+              <GuideHand
+                from={at >= 0 ? { x: at * (doorWidth + doorGap) + doorWidth / 2, y: doorHeight * 0.62 } : null}
+                visible={guide.show && phase === 'play' && !opened.includes(targetLetter)}
+              />
+            );
+          })()}
         </View>
       </View>
     </View>
@@ -383,6 +394,7 @@ export const LetterPeekabooScreen: React.FC<BaseScreenProps<'LetterPeekaboo'>> =
               <Ionicons name="arrow-back" size={20} color="#254841" />
               {!compact && <Text style={styles.backText}>Back</Text>}
             </Pressable>
+            <HelpButton compact onPress={() => { playScreenIntro('peekaboo', soundEnabled); guide.replay(); }} />
             <Text
               accessibilityRole="header"
               numberOfLines={1}

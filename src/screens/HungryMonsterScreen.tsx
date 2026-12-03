@@ -10,6 +10,7 @@ import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 import { Monster, MonsterEvent } from '../components/Monster';
 import { LETTER_IMAGES } from '../data/letterImages';
 import { ALPHABET_DATA } from '../data/letters';
@@ -35,7 +36,8 @@ const WORDS: Record<string, string> = Object.fromEntries(ALPHABET_DATA.map(d => 
 const COOKIE_CHIPS = [[0.2, 0.18], [0.72, 0.22], [0.14, 0.62], [0.78, 0.68], [0.45, 0.84]];
 
 export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = ({ navigation }) => {
-  const { soundEnabled, wins, ready, isFocused } = useGameSession('monster');
+  const { soundEnabled, wins, ready, isFocused, introDone, playIntro } = useGameSession('monster', 'monster');
+  const guide = useGuide();
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [level, setLevel] = useState(1);
   const [fed, setFed] = useState(0);
@@ -76,11 +78,11 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
 
   // Say the letter the monster wants at the start of every feed.
   useEffect(() => {
-    if (round && soundEnabled) {
+    if (round && soundEnabled && introDone) {
       const t = setTimeout(() => playLetterSound(round.target, true), 350);
       return () => clearTimeout(t);
     }
-  }, [round, roundId, soundEnabled]);
+  }, [introDone, round, roundId, soundEnabled]);
 
   // ---- layout (all positions in the stage's coordinates) ----
   const { width: sw, height: sh } = stage;
@@ -152,6 +154,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
   }, [round, soundEnabled]);
 
   const handleDrop = (letter: string) => (cx: number, cy: number) => {
+    guide.poke();
     setHungry(false);
     if (busy.current) return false;
     if (Math.hypot(cx - mouth.x, cy - mouth.y) > hitRadius) return false;
@@ -163,6 +166,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     return false;
   };
   const handleTap = (letter: string) => () => {
+    guide.poke();
     if (busy.current || !round) return;
     if (letter === round.target) {
       setFlying(letter);
@@ -172,12 +176,16 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
     }
   };
   const handleMove = (cx: number, cy: number) => {
+    guide.poke();
     const near = Math.hypot(cx - mouth.x, cy - mouth.y) < hitRadius * 1.7;
     setHungry(prev => (prev === near ? prev : near));
   };
 
   const palette = PALETTES[(level - 1) % PALETTES.length];
   const replay = () => round && playLetterSound(round.target, soundEnabled);
+  const help = () => { playIntro(); guide.replay(); };
+  const targetIndex = round ? round.options.indexOf(round.target) : -1;
+  const handFrom = targetIndex >= 0 && sw > 0 ? { x: cookiePos(targetIndex).x + cookie / 2, y: cookiePos(targetIndex).y + cookie / 2 } : null;
 
   return (
     <LinearGradient colors={['#FFF0F6', '#EAF5FF']} style={styles.container}>
@@ -185,7 +193,10 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
       <View style={[styles.blob, { bottom: -90, left: -60, backgroundColor: '#D8F3E6' }]} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
-          <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+          <View style={styles.headerSide}>
+            <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+            <HelpButton onPress={help} compact={!isPad} />
+          </View>
           <View style={styles.titleRow}>
             <Text style={styles.title}>Hungry Monster</Text>
             <View style={styles.levelChip}><Text style={styles.levelText}>Level {level}</Text></View>
@@ -263,6 +274,7 @@ export const HungryMonsterScreen: React.FC<BaseScreenProps<'HungryMonster'>> = (
                   </DragTile>
                 );
               })}
+              <GuideHand from={handFrom} to={mouth} visible={guide.show && !eaten && !banner && !flying} />
             </>
           )}
         </View>
@@ -310,6 +322,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.6 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12 },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   title: { fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#4A3566' },
   levelChip: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2, borderColor: '#EADCF7' },

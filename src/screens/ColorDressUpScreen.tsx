@@ -15,6 +15,7 @@ import { BaseScreenProps } from '../navigation/types';
 import { startDressUpCelebration } from '../utils/dressUpCelebration';
 import { celebrateWin } from '../storage/progress';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 
 const CLOSET_ROOM = require('../../assets/images/dressup/closet-room.jpg');
 const CLOSET_WALLPAPER = require('../../assets/images/dressup/closet-wallpaper.jpg');
@@ -33,10 +34,12 @@ type DraggableClothingProps = {
   onDragFinish: () => void;
   onDrop: (color: DressUpColor, x: number, y: number) => void;
   onAccessibleChoose: (color: DressUpColor) => void;
+  /** The guide's finger drags this piece toward the friend, in this direction. */
+  hand?: { dx: number; dy: number } | null;
 };
 
 const DraggableClothing = React.memo<DraggableClothingProps>(({
-  item, character, color, size, disabled, isWorn, isWrong, onDragStart, onDragFinish, onDrop, onAccessibleChoose,
+  item, character, color, size, disabled, isWorn, isWrong, onDragStart, onDragFinish, onDrop, onAccessibleChoose, hand,
 }) => {
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -93,6 +96,11 @@ const DraggableClothing = React.memo<DraggableClothingProps>(({
         </Animated.View>
       </GestureDetector>
       <Text style={styles.colorName}>{isWorn ? 'Wearing it!' : color.name}</Text>
+      <GuideHand
+        from={{ x: size / 2 + 2, y: size * 0.6 }}
+        to={hand ? { x: size / 2 + 2 + hand.dx, y: size * 0.6 + hand.dy } : null}
+        visible={!!hand}
+      />
     </Animated.View>
   );
 });
@@ -148,6 +156,7 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
   const [wrongColor, setWrongColor] = useState<string | null>(null);
   const [voiceUnavailable, setVoiceUnavailable] = useState(false);
   const [stageHeight, setStageHeight] = useState(0);
+  const guide = useGuide(`${roundIndex}-${wrongColor}-${dragging}`);
   const characterRef = useRef<React.ComponentRef<typeof View>>(null);
   const locked = useRef(false);
   const retryPrompt = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -324,7 +333,10 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
       <Image source={CLOSET_WALLPAPER} resizeMode="cover" style={styles.fillImage} />
       <SafeAreaView style={styles.safeArea}>
         <View style={[styles.header, compact && styles.headerCompact, shortLayout && styles.headerShort]}>
-          <GameBackButton onPress={() => navigation.popTo('WorldMap')} label="Back to World Map" compact={compact} />
+          <View style={styles.headerSide}>
+            <GameBackButton onPress={() => navigation.popTo('WorldMap')} label="Back to World Map" compact={compact} />
+            <HelpButton compact={compact} onPress={() => { if (phase === 'choosing') void playPrompt(); guide.replay(); }} />
+          </View>
           <View style={styles.heading}>
             {!compact && <Text style={styles.eyebrow}>LET'S GET DRESSED</Text>}
             <Text style={[styles.title, compact && styles.titleCompact]}>Color Closet</Text>
@@ -376,7 +388,10 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
                     {round.choices.map(color => (
                       <DraggableClothing key={`${roundIndex}-${color.id}`} item={round.item} character={character} color={color} size={clothingSize}
                         disabled={!settings || !isFocused || phase !== 'choosing'} isWorn={phase !== 'choosing' && color.id === round.target.id} isWrong={wrongColor === color.id}
-                        onDragStart={handleDragStart} onDragFinish={handleDragFinish} onDrop={handleDrop} onAccessibleChoose={chooseClothing} />
+                        onDragStart={handleDragStart} onDragFinish={handleDragFinish} onDrop={handleDrop} onAccessibleChoose={chooseClothing}
+                        hand={guide.show && phase === 'choosing' && !dragging && color.id === round.target.id
+                          ? (landscape ? { dx: -clothingSize * 1.3, dy: 0 } : { dx: 0, dy: -clothingSize * 1.3 })
+                          : null} />
                     ))}
                   </View>
                 </View>
@@ -439,6 +454,7 @@ const styles = StyleSheet.create({
   instructionsCompact: { fontSize: 13 },
   instructionsShort: { fontSize: 12, lineHeight: 16 },
   clothingRow: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   clothingCard: { backgroundColor: '#FFFFFF', borderRadius: 20, borderWidth: 2, borderColor: '#EEE5D9', padding: 2, alignItems: 'center', paddingBottom: 9, overflow: 'visible' },
   clothingCardSmall: { paddingBottom: 5 },
   wrongCard: { borderColor: '#E9A375', backgroundColor: '#FFF1E7' },

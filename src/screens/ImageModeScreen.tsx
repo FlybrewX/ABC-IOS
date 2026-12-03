@@ -43,6 +43,7 @@ import { celebrateWin, recordLetter } from '../storage/progress';
 import { cheerOnCorrect } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { HelpButton, useGuide } from '../components/GameGuide';
 import { Confetti } from '../components/WinCelebration';
 
 const IMAGE_LETTERS = LETTER_IMAGE_KEYS;
@@ -128,7 +129,8 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
   const fingerProgress = useSharedValue(0);
   const fingerOpacity = useSharedValue(0);
   const lettersToWin = Math.max(TOTAL_IMAGE_LETTERS - matches, 0);
-  const showFingerGuide = matches === 0 && !isRoundLocked && !isDraggingLetter && !isWinning && lettersPool.length > 0;
+  const guide = useGuide(`${matches}-${isDraggingLetter}`);
+  const showFingerGuide = (matches === 0 || guide.show) && !isRoundLocked && !isDraggingLetter && !isWinning && lettersPool.length > 0;
   const isCompactLandscape = getIsCompactLandscape(width, height);
 
   const availableHeight = height - insets.top - insets.bottom;
@@ -537,7 +539,10 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 
         <SafeAreaView style={styles.safeArea}>
           <View style={[styles.topBar, isCompactLandscape && styles.topBarCompact]}>
-            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+            <View style={styles.headerSide}>
+              <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+              <HelpButton onPress={() => { playScreenIntro('imageMode', settings?.soundEnabled ?? true); guide.replay(); }} compact={isCompactLandscape} />
+            </View>
             <View style={[styles.topBadges, isCompactLandscape && styles.topBadgesCompact]}>
               <View style={styles.modeBadge}>
                 <Text style={[styles.modeBadgeLabel, isCompactLandscape && styles.modeBadgeLabelCompact]}>
@@ -712,6 +717,7 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 };
 
 const styles = StyleSheet.create({
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   container: {
     flex: 1,
     backgroundColor: '#FFEFF2',

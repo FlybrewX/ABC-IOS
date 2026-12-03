@@ -49,6 +49,7 @@ import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
 import { lettersWithName } from '../data/rewards';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { HelpButton, useGuide } from '../components/GameGuide';
 
 type Point = { x: number; y: number };
 
@@ -310,6 +311,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
   const [introReady, setIntroReady] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [highlightedWinLetter, setHighlightedWinLetter] = useState<string | null>(null);
+  const guide = useGuide(`${letterIndex}-${currentStrokeIndex}-${userPaths.length}-${currentPath.length > 0}`);
 
   const winScale = useSharedValue(0);
   const winJump = useSharedValue(0);
@@ -366,6 +368,10 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
     ? getArrowPath(activeStrokeProgressPoints, isCompactLandscape ? 14 : isPad ? 28 : 20)
     : '';
   const startDotColor = '#FFD54A';
+  // A finger rides the tip of the moving guide line, showing which way to trace.
+  const guideTip = activeStrokeProgressPoints[activeStrokeProgressPoints.length - 1];
+  const showTraceHand = guide.show && !!guideTip && currentPath.length === 0 && !isWinning && !showSuccess;
+  const traceHandSize = isCompactLandscape ? 40 : isPad ? 60 : 48;
 
   const winOverlayStyle = useAnimatedStyle(() => ({
     opacity: winScale.value,
@@ -618,7 +624,10 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
-            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+            <View style={styles.headerSide}>
+              <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+              <HelpButton onPress={() => { playScreenIntro('letterTracing', soundEnabled); guide.replay(); }} compact={isCompactLandscape} />
+            </View>
             <View style={[styles.letterInfo, isCompactLandscape && styles.letterInfoCompact]}>
               {showSideCards ? null : currentLetterImage ? (
                 <Image
@@ -769,6 +778,18 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
                   )}
                 </Svg>
 
+                {showTraceHand && guideTip && (
+                  <Text
+                    pointerEvents="none"
+                    style={[styles.traceHand, {
+                      left: guideTip.x - traceHandSize * 0.38, top: guideTip.y - traceHandSize * 0.06,
+                      width: traceHandSize, fontSize: traceHandSize * 0.82, lineHeight: traceHandSize,
+                    }]}
+                  >
+                    👆
+                  </Text>
+                )}
+
                 {showSuccess && (
                   <Animated.View style={[styles.successOverlay, successStyle]}>
                     <Text style={styles.successEmoji}>⭐</Text>
@@ -841,6 +862,8 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
 };
 
 const styles = StyleSheet.create({
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  traceHand: { position: 'absolute', textAlign: 'center' },
   container: {
     flex: 1,
   },

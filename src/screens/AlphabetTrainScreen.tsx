@@ -17,6 +17,7 @@ import { BaseScreenProps } from '../navigation/types';
 import { playCheer } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 import { WinCelebration } from '../components/WinCelebration';
 import { DragTile } from '../components/DragTile';
 import { tileColors } from '../components/DraggableLetter';
@@ -29,7 +30,8 @@ import { isPad } from '../utils/device';
 const CAR_COLORS = ['#FF6B7F', '#4FA8FF', '#FFB13D', '#3FCB8E', '#A07CFF', '#FF8A4C'];
 
 export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = ({ navigation }) => {
-  const { soundEnabled, wins, ready, isFocused } = useGameSession('train');
+  const { soundEnabled, wins, ready, isFocused, playIntro } = useGameSession('train', 'train');
+  const guide = useGuide();
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const [level, setLevel] = useState(1);
   const [done, setDone] = useState(0);
@@ -168,6 +170,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
   const gapFor = (letter: string) => openGaps.find(g => round?.cars[g] === letter);
 
   const handleDrop = (letter: string) => (cx: number, cy: number) => {
+    guide.poke();
     if (busy.current || !round) return false;
     const target = openGaps.find(g => Math.abs(cx - gapCenter(g).x) < carW * 0.75 && Math.abs(cy - gapCenter(g).y) < carH * 0.9);
     if (target === undefined) return false;
@@ -179,6 +182,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     return false;
   };
   const handleTap = (letter: string) => () => {
+    guide.poke();
     if (busy.current || flying) return;
     const target = gapFor(letter);
     if (target === undefined) {
@@ -189,6 +193,13 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
     later(() => fill(target), 380);
   };
 
+  // The guide drags the block for the first empty car into its gap.
+  const guideGap = openGaps[0];
+  const guideBlock = guideGap === undefined || !round ? -1 : choices.indexOf(round.cars[guideGap]);
+  const handFrom = guideBlock >= 0 ? { x: blockX(guideBlock) + block / 2, y: blockY + block / 2 } : null;
+  const handTo = guideGap === undefined ? null : gapCenter(guideGap);
+  const help = () => { playIntro(); guide.replay(); };
+
   const trainStyle = useAnimatedStyle(() => ({ transform: [{ translateX: drive.value }] }));
 
   return (
@@ -198,7 +209,10 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
       <View style={[styles.hill, { right: -160, bottom: -190, backgroundColor: '#A9DE9C' }]} />
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
-          <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+          <View style={styles.headerSide}>
+            <GameBackButton onPress={() => navigation.goBack()} compact={!isPad} />
+            <HelpButton onPress={help} compact={!isPad} />
+          </View>
           <View style={styles.titleRow}>
             <Text style={styles.title}>Alphabet Train</Text>
             <View style={styles.levelChip}><Text style={styles.levelText}>Level {level}</Text></View>
@@ -267,6 +281,7 @@ export const AlphabetTrainScreen: React.FC<BaseScreenProps<'AlphabetTrain'>> = (
                   </DragTile>
                 );
               })}
+              <GuideHand from={handFrom} to={handTo} visible={guide.show && !flying && !banner && reading === null && openGaps.length > 0} />
             </>
           )}
         </View>
@@ -321,6 +336,7 @@ const styles = StyleSheet.create({
   sun: { position: 'absolute', top: 40, right: 70, width: 90, height: 90, borderRadius: 45, backgroundColor: '#FFE27A', opacity: 0.8 },
   hill: { position: 'absolute', width: 520, height: 380, borderRadius: 260 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 6, gap: 12 },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   title: { fontSize: isPad ? 32 : 22, fontWeight: '900', color: '#2D4B5E' },
   levelChip: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 2, borderColor: '#D3E9F2' },

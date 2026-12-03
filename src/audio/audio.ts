@@ -175,7 +175,7 @@ const WORD_SOUNDS: { [key: string]: any } = {
   'z': require('../../assets/sounds/zebra.wav'),
 };
 
-type ScreenIntroId =
+export type ScreenIntroId =
   | 'play'
   | 'imageMode'
   | 'bubblePop'
@@ -183,7 +183,10 @@ type ScreenIntroId =
   | 'cleanLetter'
   | 'musicTiles'
   | 'peekaboo'
-  | 'imageLanes';
+  | 'imageLanes'
+  | 'monster'
+  | 'memory'
+  | 'train';
 
 const SCREEN_INTRO_SOUNDS: Record<ScreenIntroId, any> = {
   play: require('../../assets/sounds/intro_play.mp3'),
@@ -194,6 +197,9 @@ const SCREEN_INTRO_SOUNDS: Record<ScreenIntroId, any> = {
   musicTiles: require('../../assets/sounds/intro_musicTiles.mp3'),
   peekaboo: require('../../assets/sounds/intro_peekaboo.mp3'),
   imageLanes: require('../../assets/sounds/intro_imageLanes.mp3'),
+  monster: require('../../assets/sounds/intro_monster.wav'),
+  memory: require('../../assets/sounds/intro_memory.wav'),
+  train: require('../../assets/sounds/intro_train.wav'),
 };
 
 const clearIntroStatusSubscription = () => {

@@ -63,6 +63,7 @@ import { celebrateWin, recordLetter } from '../storage/progress';
 import { cheerOnCorrect } from '../audio/praise';
 import { TodayLetterBadge, todaysLetter } from '../components/TodayLetterBadge';
 import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 import { Confetti } from '../components/WinCelebration';
 
 export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ navigation }) => {
@@ -91,6 +92,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
   const [lastInteraction, setLastInteraction] = useState(Date.now());
   const [misses, setMisses] = useState(0);
   const [playAgainReady, setPlayAgainReady] = useState(false);
+  const guide = useGuide(`${score}-${misses}`);
   
   // Create fixed shared values for bubbles
   const yValues = [
@@ -393,7 +395,10 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
-            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+            <View style={styles.headerSide}>
+              <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
+              <HelpButton onPress={() => { playScreenIntro('bubblePop', soundEnabled); guide.replay(); }} compact={isCompactLandscape} />
+            </View>
             <TouchableOpacity 
               style={[styles.targetContainer, isCompactLandscape && styles.targetContainerCompact]}
               onPress={() => playLetterSound(targetLetter, soundEnabled)}
@@ -414,6 +419,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               bubble={bubble} 
               yValue={yValues[bubble.yIndex]} 
               onPop={handlePop} 
+              showHand={guide.show && introReady && bubble.letter === targetLetter}
             />
           ))}
           {wrongBooms.map(boom => (
@@ -465,6 +471,8 @@ type BubbleItemProps = {
   bubble: Bubble;
   yValue: SharedValue<number>;
   onPop: (b: Bubble) => void;
+  /** The guide's tapping finger rides along on this bubble. */
+  showHand?: boolean;
 };
 
 type WrongBoomItemProps = {
@@ -485,6 +493,7 @@ const BubbleItem = ({
   bubble,
   yValue,
   onPop,
+  showHand,
 }: BubbleItemProps) => {
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: yValue.value }],
@@ -511,6 +520,7 @@ const BubbleItem = ({
           {bubble.letter}
         </Text>
       </TouchableOpacity>
+      <GuideHand from={{ x: bubble.size * 0.62, y: bubble.size * 0.62 }} visible={!!showHand} />
     </Animated.View>
   );
 };
@@ -590,6 +600,7 @@ const WrongBoomItem = ({ boom }: WrongBoomItemProps) => {
 };
 
 const styles = StyleSheet.create({
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   container: {
     flex: 1,
   },

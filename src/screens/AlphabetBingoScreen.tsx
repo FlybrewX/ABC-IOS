@@ -3,6 +3,7 @@ import { AppState, BackHandler, ImageBackground, Platform, Pressable, ScrollView
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { GuideHand, HelpButton, useGuide } from '../components/GameGuide';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { BingoCell } from '../components/BingoCell';
@@ -333,6 +334,9 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
   const winningLines = useMemo(() => round ? getWinningBingoLines(round) : [], [round?.cells, round?.size]);
   const winningCells = new Set(winningLines.flat());
   const disabled = round?.paused || round?.phase !== 'playing';
+  // The guide taps the square for the letter being called.
+  const guide = useGuide(`${marks}-${wrongIndex}`);
+  const targetIndex = round && targetCell ? round.cells.indexOf(targetCell) : -1;
   const showWrittenClue = (!soundEnabled || audioUnavailable) && round?.phase === 'playing';
   const boardSize = round?.size ?? size;
   const gap = compact ? 5 : 8;
@@ -352,9 +356,12 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
           importantForAccessibility={overlayVisible ? 'no-hide-descendants' : 'auto'}>
         <View style={[styles.header, compact && styles.headerCompact, !!round && styles.gameHeader]} nativeID="bingo-toolbar-header">
           {round ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back to Main Menu" onPress={back} style={styles.exitButton} testID="bingo-exit">
-              <Ionicons name="home-outline" size={24} color="#655091" />
-            </Pressable>
+            <View style={styles.headerSide}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back to Main Menu" onPress={back} style={styles.exitButton} testID="bingo-exit">
+                <Ionicons name="home-outline" size={24} color="#655091" />
+              </Pressable>
+              <HelpButton compact onPress={() => { void announceCurrent(); guide.replay(); }} />
+            </View>
           ) : <PrimaryButton label="Main Menu" onPress={back} variant="secondary" size="small" style={styles.toolbarButton} />}
           {round ? (
             <View style={styles.gameStatus}>
@@ -396,6 +403,15 @@ export const AlphabetBingoScreen: React.FC<BaseScreenProps<'AlphabetBingo'>> = (
                         })}
                       </View>
                     ))}
+                    {targetIndex >= 0 && targetCell && !targetCell.marked && (
+                      <GuideHand
+                        from={{
+                          x: (targetIndex % round.size) * (cellWidth + gap) + cellWidth / 2,
+                          y: Math.floor(targetIndex / round.size) * (cellHeight + gap) + cellHeight * 0.6,
+                        }}
+                        visible={guide.show && !disabled && !winningLineVisible}
+                      />
+                    )}
                     {winningLineVisible && (
                       <BingoWinningLines lines={winningLines} size={round.size} cellWidth={cellWidth} cellHeight={cellHeight} gap={gap} />
                     )}
@@ -421,6 +437,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   headerCompact: { paddingVertical: 4 }, title: { fontSize: 28, fontWeight: '900', color: '#59417C', textAlign: 'center', flexShrink: 1 },
   gameHeader: { paddingHorizontal: 8, paddingVertical: 4, minHeight: 52 },
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exitButton: { width: 48, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF9E9', borderRadius: 16 },
   gameStatus: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
   titleCompact: { fontSize: 21 }, toolbarButton: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16 },
