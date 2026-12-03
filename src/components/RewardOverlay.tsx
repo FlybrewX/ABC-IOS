@@ -51,6 +51,9 @@ export const RewardOverlay: React.FC = () => {
               subtitle: `Now a ${result.petGrewTo.name}`,
             }]
           : []),
+        ...(result.dailyGoalReached
+          ? [{ key: ++counter.current, emoji: '🌟', title: 'Daily goal done!', subtitle: '3 games today. Come back tomorrow!' }]
+          : []),
       ];
       next.forEach((card, index) => {
         later(START_DELAY + index * CARD_TIME, () => {

@@ -16,6 +16,8 @@ export type Progress = {
   letters: Record<string, number>;
   /** Locked games the child has already had their one free try of. */
   triedActivities: ActivityId[];
+  /** Rounds finished today, for the daily goal on Home. */
+  dailyWins: { day: string; count: number };
 };
 
 export const EMPTY_PROGRESS: Progress = {
@@ -26,6 +28,7 @@ export const EMPTY_PROGRESS: Progress = {
   childName: '',
   letters: {},
   triedActivities: [],
+  dailyWins: { day: '', count: 0 },
 };
 
 export type Sticker = {
@@ -103,6 +106,29 @@ export type WinResult = {
   petGrewTo: PetStage | null;
   /** Every third finished round gets a surprise parade. */
   surprise: boolean;
+  /** This win completed today's goal. */
+  dailyGoalReached: boolean;
+};
+
+// ---- Daily goal and streak -------------------------------------------------------
+
+/** Finished rounds that fill today's three stars on Home. */
+export const DAILY_GOAL = 3;
+
+export const todayWinCount = (p: Progress, now: Date) =>
+  p.dailyWins && p.dailyWins.day === dayKey(now) ? p.dailyWins.count : 0;
+
+/** Days in a row with a finished round, ending today (or yesterday, if today has no win yet). */
+export const playStreak = (p: Progress, now: Date) => {
+  const days = new Set(p.playDays);
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!days.has(dayKey(date))) date.setDate(date.getDate() - 1);
+  let streak = 0;
+  while (days.has(dayKey(date))) {
+    streak += 1;
+    date.setDate(date.getDate() - 1);
+  }
+  return streak;
 };
 
 export const applyWin = (p: Progress, activity: ActivityId, now: Date): WinResult => {
@@ -111,6 +137,7 @@ export const applyWin = (p: Progress, activity: ActivityId, now: Date): WinResul
     ...p,
     wins: { ...p.wins, [activity]: winsOf(p, activity) + 1 },
     playDays: p.playDays.includes(today) ? p.playDays : [...p.playDays, today].slice(-60),
+    dailyWins: { day: today, count: todayWinCount(p, now) + 1 },
   };
   const newStickers = STICKERS.filter(s => s.earned(next) && !p.seenStickers.includes(s.id));
   next.seenStickers = [...p.seenStickers, ...newStickers.map(s => s.id)];
@@ -121,6 +148,7 @@ export const applyWin = (p: Progress, activity: ActivityId, now: Date): WinResul
     newStickers,
     petGrewTo: after.level > before.level ? after : null,
     surprise: totalWins(next) % 3 === 0,
+    dailyGoalReached: next.dailyWins.count === DAILY_GOAL,
   };
 };
 

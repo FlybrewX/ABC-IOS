@@ -34,7 +34,7 @@ import { loadSettings, saveSettings, AppSettings } from '../storage/settings';
 import { loadAccessSettings } from '../storage/accessState';
 import { useParentalGate } from '../components/ParentalGate';
 import { loadProgress } from '../storage/progress';
-import { EMPTY_PROGRESS, letterOfTheDay, petStageFor, Progress } from '../data/rewards';
+import { DAILY_GOAL, EMPTY_PROGRESS, letterOfTheDay, petStageFor, playStreak, Progress, todayWinCount } from '../data/rewards';
 import { STICKER_IMAGES } from '../data/stickerImages';
 import { hasFullAccess, PAID_UNLOCK_ENABLED, TOTAL_ACTIVITIES } from '../config/access';
 import { NavigationProp } from '../navigation/types';
@@ -381,6 +381,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <Text style={styles.letterOfDayLabel}>TODAY</Text>
             <Text style={styles.letterOfDayLetter}>{todayLetter}{todayLetter.toLowerCase()}</Text>
           </TouchableOpacity>
+          <DailyGoal progress={progress} compact={compactLandscape} onPress={() => navigation.navigate('WorldMap')} />
         </View>
         <View style={[styles.topButtonsContainer, { top: insets.top + 8, right: insets.right + 16 }]}>
           <TouchableOpacity
@@ -405,7 +406,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   );
 };
 
+// Three stars that fill with today's finished games, plus a days-in-a-row flame.
+const DailyGoal: React.FC<{ progress: Progress; compact: boolean; onPress: () => void }> = ({ progress, compact, onPress }) => {
+  const now = new Date();
+  const done = Math.min(DAILY_GOAL, todayWinCount(progress, now));
+  const streak = playStreak(progress, now);
+  return (
+    <TouchableOpacity
+      style={[styles.dailyGoal, compact && styles.dailyGoalCompact]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Today's goal: ${done} of ${DAILY_GOAL} games. ${streak > 1 ? `${streak} days in a row.` : ''} Tap to play.`}
+      testID="home-daily-goal"
+    >
+      <Text style={styles.letterOfDayLabel}>{done >= DAILY_GOAL ? 'DONE!' : 'GOAL'}</Text>
+      <View style={styles.dailyStars}>
+        {Array.from({ length: DAILY_GOAL }, (_, i) => (
+          <Text key={i} style={[styles.dailyStar, i >= done && styles.dailyStarEmpty]}>{i < done ? '⭐' : '☆'}</Text>
+        ))}
+      </View>
+      {streak > 1 && <Text style={styles.dailyStreak}>🔥 {streak}</Text>}
+    </TouchableOpacity>
+  );
+};
+
 const styles = StyleSheet.create({
+  dailyGoal: {
+    alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 4,
+    borderWidth: 2, borderColor: '#FFE08A', minHeight: 44, justifyContent: 'center',
+  },
+  dailyGoalCompact: { paddingHorizontal: 8, paddingVertical: 2 },
+  dailyStars: { flexDirection: 'row', gap: 1 },
+  dailyStar: { fontSize: 16, color: '#F2B705' },
+  dailyStarEmpty: { color: '#D9C48A', fontWeight: '900' },
+  dailyStreak: { fontSize: 12, fontWeight: '900', color: '#E06A2B' },
   container: {
     flex: 1,
     overflow: 'hidden',

@@ -146,3 +146,21 @@ test('each locked game can be tried once', () => {
   assert.equal(r.canTryActivity(p, 'bingo'), true);
   assert.equal(r.markActivityTried(p, 'lanes'), p);
 });
+
+test('the daily goal counts today\'s wins and resets the next day', () => {
+  let p = r.EMPTY_PROGRESS;
+  const results = [];
+  for (let i = 0; i < 4; i++) { const res = r.applyWin(p, 'bubble', day(1)); results.push(res.dailyGoalReached); p = res.progress; }
+  same(results, [false, false, true, false]);
+  assert.equal(r.todayWinCount(p, day(1)), 4);
+  assert.equal(r.todayWinCount(p, day(2)), 0);
+  assert.equal(r.applyWin(p, 'bubble', day(2)).progress.dailyWins.count, 1);
+});
+
+test('the play streak counts days in a row up to today or yesterday', () => {
+  const p = { ...r.EMPTY_PROGRESS, playDays: ['2026-03-01', '2026-03-03', '2026-03-04', '2026-03-05'] };
+  assert.equal(r.playStreak(p, new Date(2026, 2, 5, 12)), 3);
+  assert.equal(r.playStreak(p, new Date(2026, 2, 6, 12)), 3, 'not played yet today: streak still alive');
+  assert.equal(r.playStreak(p, new Date(2026, 2, 7, 12)), 0);
+  assert.equal(r.playStreak(r.EMPTY_PROGRESS, new Date(2026, 2, 7)), 0);
+});
