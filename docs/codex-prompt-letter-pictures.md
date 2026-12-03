@@ -23,7 +23,7 @@ Before replacing, copy the 26 originals to `docs/letters-v1/` (outside `assets/`
 | I | icecream.png | ice cream cone with two scoops |
 | J | jump.png | the app's mascot boy mid-jump, arms up, joyful (see references) |
 | K | kite.png | diamond kite with a bow tail |
-| L | lamb.png | fluffy white lamb |
+| L | lamb.png | fluffy white lamb (the current file wrongly shows a table lamp: do not reuse it) |
 | M | moon.png | smiling crescent moon with a small star |
 | N | net.png | butterfly net with a wooden handle |
 | O | owl.png | round, wide-eyed owl |
