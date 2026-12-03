@@ -15,6 +15,7 @@ import { AppSettings, loadSettings } from '../storage/settings';
 import { BaseScreenProps } from '../navigation/types';
 import { startDressUpCelebration } from '../utils/dressUpCelebration';
 import { celebrateWin } from '../storage/progress';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 type Phase = 'choosing' | 'dressed' | 'complete';
 
@@ -311,17 +312,12 @@ const ColorDressUpGame: React.FC<Pick<BaseScreenProps<'ColorDressUp'>, 'navigati
     <LinearGradient colors={['#FFF9EE', '#FFF4E9']} style={styles.background}>
       <SafeAreaView style={styles.safeArea}>
         <View style={[styles.header, compact && styles.headerCompact, shortLayout && styles.headerShort]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to World Map" onPress={() => navigation.popTo('WorldMap')} style={styles.backButton}>
-            <Ionicons name="arrow-back" size={22} color="#34495C" />
-          </Pressable>
+          <GameBackButton onPress={() => navigation.popTo('WorldMap')} label="Back to World Map" compact={compact} />
           <View style={styles.heading}>
             {!compact && <Text style={styles.eyebrow}>LET'S GET DRESSED</Text>}
             <Text style={[styles.title, compact && styles.titleCompact]}>Color Closet</Text>
           </View>
-          <View accessible accessibilityLabel={`${completedCount} of ${rounds.length} clothing items completed`} style={styles.progressBadge}>
-            <Ionicons name="star" size={18} color="#D49B20" />
-            <Text style={styles.progressText}>{completedCount} / {rounds.length}</Text>
-          </View>
+          <ScoreBadge value={completedCount} total={rounds.length} compact={compact} label="clothing items completed" />
         </View>
 
         <View style={[styles.playArea, landscape ? styles.landscape : styles.portrait, compact && styles.playAreaCompact]}>

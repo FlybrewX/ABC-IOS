@@ -42,6 +42,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin, loadProgress } from '../storage/progress';
 import { lettersWithName } from '../data/rewards';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 type Point = { x: number; y: number };
 
@@ -593,13 +594,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
-            <PrimaryButton
-              label="←"
-              onPress={() => navigation.goBack()}
-              variant="secondary"
-              size="small"
-              style={isCompactLandscape ? styles.backButtonCompact : styles.backButton}
-            />
+            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
             <View style={[styles.letterInfo, isCompactLandscape && styles.letterInfoCompact]}>
               {showSideCards ? null : currentLetterImage ? (
                 <Image
@@ -616,9 +611,7 @@ export const LetterTracingScreen: React.FC<BaseScreenProps<'LetterTracing'>> = (
                 {showSideCards ? 'Trace the letter' : `${currentLetter} for ${letterData.word}`}
               </Text>
             </View>
-            <View style={[styles.scoreBadge, isCompactLandscape && styles.scoreBadgeCompact]}>
-              <Text style={[styles.scoreText, isCompactLandscape && styles.scoreTextCompact]}>{score}/{winTarget}</Text>
-            </View>
+            <ScoreBadge value={score} total={winTarget} compact={isCompactLandscape} label="letters traced" />
           </View>
 
           <View style={[styles.mainContent, isCompactLandscape && styles.mainContentCompact]}>

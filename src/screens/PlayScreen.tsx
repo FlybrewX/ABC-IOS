@@ -45,6 +45,7 @@ const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 import { celebrateWin } from '../storage/progress';
 import { LETTER_IMAGES } from '../data/letterImages';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 // Initial layout values for StyleSheet (static)
 const width = SCREEN_WIDTH;
@@ -773,12 +774,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => 
         <SafeAreaView style={styles.safeArea}>
           <View style={styles.header}>
             {(!isWinning || songFinished) && (
-              <PrimaryButton
-                label="←"
-                onPress={() => navigation.goBack()}
-                size="small"
-                variant="secondary"
-              />
+              <GameBackButton onPress={() => navigation.goBack()} />
             )}
             <View style={styles.headerCenter}>
               <Text style={styles.headerTitle}>ABC Learning</Text>

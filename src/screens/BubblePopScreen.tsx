@@ -56,6 +56,7 @@ const WIN_TARGET = 10;
 
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin } from '../storage/progress';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ navigation }) => {
   const { width, height } = useWindowDimensions();
@@ -370,13 +371,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
-            <PrimaryButton
-              label="←"
-              onPress={() => navigation.goBack()}
-              variant="secondary"
-              size="small"
-              style={StyleSheet.flatten([styles.backButton, isCompactLandscape && styles.backButtonCompact])}
-            />
+            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
             <TouchableOpacity 
               style={[styles.targetContainer, isCompactLandscape && styles.targetContainerCompact]}
               onPress={() => playLetterSound(targetLetter, soundEnabled)}
@@ -385,9 +380,7 @@ export const BubblePopScreen: React.FC<BaseScreenProps<'BubblePop'>> = ({ naviga
               <Text style={[styles.targetLabel, isCompactLandscape && styles.targetLabelCompact]}>Listen and pop:</Text>
               <Text style={[styles.targetLetter, isCompactLandscape && styles.targetLetterCompact]}>🔊</Text>
             </TouchableOpacity>
-            <View style={[styles.scoreBadge, isCompactLandscape && styles.scoreBadgeCompact]}>
-              <Text style={[styles.scoreText, isCompactLandscape && styles.scoreTextCompact]}>{score}/{WIN_TARGET}</Text>
-            </View>
+            <ScoreBadge value={score} total={WIN_TARGET} compact={isCompactLandscape} label="bubbles popped" />
           </View>
         </SafeAreaView>
 
@@ -683,7 +676,7 @@ const styles = StyleSheet.create({
   },
   winOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.85)',
+    backgroundColor: 'rgba(255,255,255,0.96)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 200,
@@ -695,7 +688,7 @@ const styles = StyleSheet.create({
   winTitle: {
     fontSize: 48,
     fontWeight: '900',
-    color: colors.accent,
+    color: colors.primary,
     marginBottom: spacing.xl,
   },
   winTitleCompact: {
@@ -715,8 +708,10 @@ const styles = StyleSheet.create({
     width: isPad ? 60 : 40,
     height: isPad ? 60 : 40,
     margin: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#E6EDF3',
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -728,7 +723,7 @@ const styles = StyleSheet.create({
   winLetterText: {
     fontSize: isPad ? 24 : 18,
     fontWeight: '900',
-    color: '#FFF',
+    color: colors.text,
   },
   winLetterTextCompact: {
     fontSize: 15,
@@ -736,6 +731,7 @@ const styles = StyleSheet.create({
   },
   highlightedLetter: {
     backgroundColor: colors.accent,
+    borderColor: colors.accent,
     transform: [{ scale: 1.2 }],
   },
   restartButton: {

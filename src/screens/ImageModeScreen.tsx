@@ -40,6 +40,7 @@ import { spacing } from '../theme/spacing';
 import { getIsCompactLandscape, isPad } from '../utils/device';
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin } from '../storage/progress';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 const IMAGE_LETTERS = LETTER_IMAGE_KEYS;
 const TOTAL_IMAGE_LETTERS = IMAGE_LETTERS.length;
@@ -523,27 +524,14 @@ export const ImageModeScreen: React.FC<BaseScreenProps<'ImageMode'>> = ({ naviga
 
         <SafeAreaView style={styles.safeArea}>
           <View style={[styles.topBar, isCompactLandscape && styles.topBarCompact]}>
-            <PrimaryButton
-              label="Back"
-              onPress={() => navigation.goBack()}
-              variant="secondary"
-              size="small"
-              style={styles.backButton}
-            />
+            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
             <View style={[styles.topBadges, isCompactLandscape && styles.topBadgesCompact]}>
               <View style={styles.modeBadge}>
                 <Text style={[styles.modeBadgeLabel, isCompactLandscape && styles.modeBadgeLabelCompact]}>
                   {activeChoiceCount} choices
                 </Text>
               </View>
-              <View style={styles.progressBadge}>
-                <Text style={[styles.progressLabel, isCompactLandscape && styles.progressLabelCompact]}>
-                  {lettersToWin} left
-                </Text>
-                <Text style={[styles.progressValue, isCompactLandscape && styles.progressValueCompact]}>
-                  {matches}/{TOTAL_IMAGE_LETTERS}
-                </Text>
-              </View>
+              <ScoreBadge value={matches} total={TOTAL_IMAGE_LETTERS} compact={isCompactLandscape} label="letters matched" />
             </View>
           </View>
 

@@ -3,7 +3,6 @@ import { Image, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } 
 import { STICKER_BOOK_BACKGROUND, STICKER_IMAGES, STICKER_SLOT_IMAGE } from '../data/stickerImages';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getStickerBookLayout } from '../utils/stickerBookLayout';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { BaseScreenProps } from '../navigation/types';
 import { loadProgress } from '../storage/progress';
@@ -11,6 +10,7 @@ import { loadAccessSettings } from '../storage/accessState';
 import { EMPTY_PROGRESS, petGrowth, petStageFor, PET_STAGES, Progress, STICKERS } from '../data/rewards';
 import { isActivityLocked } from '../config/access';
 import * as Haptics from 'expo-haptics';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ navigation }) => {
   const { width, height } = useWindowDimensions();
@@ -43,11 +43,7 @@ export const StickerBookScreen: React.FC<BaseScreenProps<'StickerBook'>> = ({ na
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity onPress={() => navigation.goBack()}
-        style={[styles.back, { top: insets.top + 10, left: insets.left + 12 }]}
-        accessibilityRole="button" accessibilityLabel="Back">
-        <Ionicons name="arrow-back" size={26} color="#59417C" />
-      </TouchableOpacity>
+      <GameBackButton onPress={() => navigation.goBack()} style={[styles.back, { top: insets.top + 10, left: insets.left + 12 }]} />
 
       <View style={{ width: layout.bookWidth, height: layout.bookHeight }}>
         <Image source={STICKER_BOOK_BACKGROUND} style={{ position: 'absolute', left: 0, top: 0, width: layout.bookWidth, height: layout.bookHeight }} resizeMode="stretch" accessible={false} />
@@ -130,10 +126,7 @@ const Bouncy: React.FC<{ active: boolean; children: React.ReactNode }> = ({ acti
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#9EEFCC', alignItems: 'center', justifyContent: 'center' },
-  back: {
-    position: 'absolute', zIndex: 2, width: 44, height: 44, borderRadius: 16,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFFCC',
-  },
+  back: { position: 'absolute', zIndex: 2 },
   page: { position: 'absolute' },
   leftPage: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   title: { fontSize: 24, fontWeight: '900', color: '#59417C', textAlign: 'center' },

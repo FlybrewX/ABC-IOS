@@ -68,6 +68,7 @@ const getWordForLetter = (letter: string) =>
 
 import { BaseScreenProps } from '../navigation/types';
 import { celebrateWin } from '../storage/progress';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
 
 export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'>> = ({ navigation, route }) => {
   const isFocused = useIsFocused();
@@ -494,13 +495,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
         <View style={styles.overlay} />
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={[styles.header, isCompactLandscape && styles.headerCompact]}>
-            <PrimaryButton
-              label="Back"
-              onPress={() => navigation.goBack()}
-              variant="secondary"
-              size="small"
-              style={StyleSheet.flatten([styles.headerButton, isCompactLandscape && styles.headerButtonCompact])}
-            />
+            <GameBackButton onPress={() => navigation.goBack()} compact={isCompactLandscape} />
             <View style={styles.headerCopy}>
               <Text style={[styles.title, isCompactLandscape && styles.titleCompact]}>Image Lanes</Text>
               <Text style={[styles.subtitle, isCompactLandscape && styles.subtitleCompact]}>
@@ -509,10 +504,7 @@ export const LetterImageLanesScreen: React.FC<BaseScreenProps<'LetterImageLanes'
                   : 'Draw a line from a letter to its picture'}
               </Text>
             </View>
-            <View style={[styles.scoreBadge, isCompactLandscape && styles.scoreBadgeCompact]}>
-              <Text style={[styles.scoreLabel, isCompactLandscape && styles.scoreLabelCompact]}>Rounds</Text>
-              <Text style={[styles.scoreValue, isCompactLandscape && styles.scoreValueCompact]}>{score}/{WIN_TARGET}</Text>
-            </View>
+            <ScoreBadge value={score} total={WIN_TARGET} compact={isCompactLandscape} label="rounds" />
           </View>
 
           <View
