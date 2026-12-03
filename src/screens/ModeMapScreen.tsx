@@ -3,6 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
+  Image,
   ImageBackground,
   TouchableOpacity,
   ScrollView,
@@ -25,6 +26,7 @@ import { ActivityId, AccessState, isActivityLocked } from '../config/access';
 import { LockBadge } from '../components/LockBadge';
 import { loadProgress } from '../storage/progress';
 import { EMPTY_PROGRESS, nextAdventure, petStageFor, Progress } from '../data/rewards';
+import { STICKER_IMAGES } from '../data/stickerImages';
 
 type JourneyMark = { done: boolean; next: boolean; pet: string };
 
@@ -362,7 +364,8 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
                 </View>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sticker book" testID="world-map-stickers"
                   onPress={() => navigation.navigate('StickerBook')} style={styles.phoneBackButton}>
-                  <Text style={{ fontSize: 24 }}>{pet}</Text>
+                  <Image source={STICKER_IMAGES.star} style={{ width: 32, height: 32 }} resizeMode="contain" accessible={false} />
+                  <Text style={styles.petBadge} accessible={false}>{pet}</Text>
                 </TouchableOpacity>
               </View>
               <View style={[styles.compactGrid, { gap: grid.gap }]} testID="world-map-grid"
@@ -380,7 +383,7 @@ export const WorldMapScreen: React.FC<BaseScreenProps<'WorldMap'>> = ({ navigati
               <Text style={styles.subtitle}>Touch any bubble to pick a lesson</Text>
               <View style={styles.tabletButtons}>
                 <PrimaryButton label="Back to Lobby" onPress={() => navigation.popTo('Home')} size="small" variant="secondary" style={styles.backButton} />
-                <PrimaryButton label={`${pet} Stickers`} onPress={() => navigation.navigate('StickerBook')} size="small" variant="accent" style={styles.backButton} />
+                <PrimaryButton label={`Sticker Book ${pet}`} onPress={() => navigation.navigate('StickerBook')} size="small" variant="accent" style={styles.backButton} />
               </View>
               <ScrollView
                 style={styles.mapContainer}
@@ -509,6 +512,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
   },
+  petBadge: { position: 'absolute', right: -6, bottom: -6, fontSize: 16 },
   tabletButtons: { flexDirection: 'row', gap: 12 },
   doneBadge: {
     position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center',

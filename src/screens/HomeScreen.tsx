@@ -35,6 +35,7 @@ import { loadAccessSettings } from '../storage/accessState';
 import { useParentalGate } from '../components/ParentalGate';
 import { loadProgress } from '../storage/progress';
 import { EMPTY_PROGRESS, letterOfTheDay, petStageFor, Progress } from '../data/rewards';
+import { STICKER_IMAGES } from '../data/stickerImages';
 import { hasFullAccess, PAID_UNLOCK_ENABLED } from '../config/access';
 import { NavigationProp } from '../navigation/types';
 
@@ -369,7 +370,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onPress={() => navigation.navigate('StickerBook')}
             accessibilityRole="button" accessibilityLabel="Sticker book and pet" testID="home-stickers"
           >
-            <Text style={styles.settingsIconText}>{petStageFor(progress).emoji}</Text>
+            <Image source={STICKER_IMAGES.star} style={styles.stickerBookIcon} resizeMode="contain" accessible={false} />
+            <Text style={styles.petBadge} accessible={false}>{petStageFor(progress).emoji}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.letterOfDay, compactLandscape && styles.letterOfDayLandscape]}
@@ -542,6 +544,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     maxWidth: isPad ? 300 : 220,
   },
+  stickerBookIcon: { width: '72%', height: '72%' },
+  petBadge: { position: 'absolute', right: -6, bottom: -6, fontSize: 20 },
   topLeftContainer: { position: 'absolute', flexDirection: 'row', alignItems: 'center', zIndex: 100 },
   topButtonsContainer: {
     position: 'absolute',
