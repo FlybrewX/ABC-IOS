@@ -1,0 +1,40 @@
+name: Native App Store screenshots
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  native_store_capture:
+    name: Build unsigned iOS Simulator app and capture iPhone and iPad
+    runs_on: macos-medium
+    image: macos-tahoe-26.6-xcode-27.1
+    environment: preview
+    env:
+      CI: "1"
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Select compatible iPhone and iPad simulators
+        run: python3 .eas/captures/native_store_capture.py prepare
+      - name: Build current source for iOS Simulator without signing
+        run: python3 .eas/captures/native_store_capture.py build
+      - name: Capture real iPhone gameplay
+        run: python3 .eas/captures/native_store_capture.py capture iphone
+      - name: Capture real iPad gameplay
+        if: ${{ always() }}
+        run: python3 .eas/captures/native_store_capture.py capture ipad
+      - name: Preserve native screenshots, provenance, and diagnostic logs
+        if: ${{ always() }}
+        uses: eas/upload_artifact
+        with:
+          type: other
+          name: Native App Store screenshots
+          path: |
+            .native-store-captures/captures/**/*
+            .native-store-captures/*.json
+            .native-store-captures/*.tar.gz
+            .native-store-captures/*.png
+            .native-store-captures/*.zip
+            .native-store-captures/*.log
+            .native-store-captures/maestro-*/**/*

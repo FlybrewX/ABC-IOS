@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,12 +6,15 @@ import {
   Dimensions,
   ScrollView,
   ImageBackground,
+  Image,
   TouchableOpacity,
   Modal,
   Alert,
   Platform,
+  Linking,
   useWindowDimensions,
 } from 'react-native';
+import { DECO_ICONS, ICONS } from '../data/iconImages';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,8 +23,8 @@ import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 import { isPad, SCREEN_WIDTH, SCREEN_HEIGHT } from '../utils/device';
 import { ALPHABET, ALPHABET_DATA } from '../data/letters';
-import { playLetterSound, playBackgroundMusic, playSparkleSound, playAlphabetSong, unloadAllSounds } from '../audio/audio';
-import { loadSettings, AppSettings, saveSettings } from '../storage/settings';
+import { playLetterSound, playWordSound, playBackgroundMusic, playSparkleSound, playAlphabetSong, playScreenIntro, stopAlphabetSong, stopSound, unloadAllSounds } from '../audio/audio';
+import { loadSettings, AppSettings, saveSettings, DEFAULT_SETTINGS } from '../storage/settings';
 import { DraggableLetter } from '../components/DraggableLetter';
 import { PrimaryButton } from '../components/PrimaryButton';
 import Animated, {
@@ -34,8 +37,21 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 
+// Type for the ref that supports measurement
+type MeasurableView = View;
+
 const HINT_DELAY = 4000; // 4 seconds before showing hint
-const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐻', '🐱'];
+const DECO_ITEMS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '⭐', '🎈', '✨', '🍎', '🐱'];
+
+import { NavigationProp, BaseScreenProps } from '../navigation/types';
+import { celebrateWin, loadProgress, recordLetter } from '../storage/progress';
+import { touchChunks } from '../data/funModes';
+import { WinCelebration } from '../components/WinCelebration';
+import { TodayLetterBadge } from '../components/TodayLetterBadge';
+import { LETTER_IMAGES } from '../data/letterImages';
+import { cheerOnCorrect, playCheer } from '../audio/praise';
+import { GameBackButton, ScoreBadge } from '../components/GameChrome';
+import { HelpButton, useGuide } from '../components/GameGuide';
 
 // Initial layout values for StyleSheet (static)
 const width = SCREEN_WIDTH;
@@ -43,7 +59,14 @@ const height = SCREEN_HEIGHT;
 const TARGET_SIZE = isPad ? 86 : 54;
 const LETTER_SIZE = isPad ? 78 : 48;
 
-const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: any) => {
+interface FloatingDecorationProps {
+  text: string;
+  delay?: number;
+  initialX?: number;
+  initialY?: number;
+}
+
+const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: FloatingDecorationProps) => {
   const translateY = useSharedValue(initialY);
   const rotate = useSharedValue(0);
 
@@ -77,6 +100,11 @@ const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: any
     opacity: 0.2,
   }));
 
+  // Emoji decorations are drawn with the app's own art; letters stay as text.
+  const art = DECO_ICONS[text] ?? (text === '🍎' ? LETTER_IMAGES.A : text === '🐱' ? LETTER_IMAGES.C : undefined);
+  if (art) {
+    return <Animated.Image source={art} style={[styles.decoImage, animatedStyle]} resizeMode="contain" accessible={false} />;
+  }
   return (
     <Animated.Text style={[styles.decoText, animatedStyle]}>
       {text}
@@ -84,9 +112,7 @@ const FloatingDecoration = ({ text, delay = 0, initialX = 0, initialY = 0 }: any
   );
 };
 
-interface PlayScreenProps {
-  navigation: any;
-}
+interface PlayScreenProps extends BaseScreenProps<'Play'> {}
 
 interface LetterItem {
   id: string;
@@ -95,7 +121,7 @@ interface LetterItem {
   y: number;
 }
 
-export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
+export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation, route }) => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   
@@ -103,78 +129,120 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
   const height = Math.min(windowWidth, windowHeight);
   
   // Safe width accounts for landscape notches/home indicators
-  const safeWidth = width - (insets.left + insets.right || 40) - 20;
-  const TARGET_SIZE = isPad ? 86 : Math.min(54, safeWidth / 13);
-  const LETTER_SIZE = isPad ? 78 : Math.max(20, Math.min(48, TARGET_SIZE - 6));
+  const safeWidth = width - (insets.left + insets.right);
+  const horizontalGaps = 12 * (isPad ? 12 : 4); // Increased from 8/2 to 12/4
+  const totalPadding = isPad ? 120 : 40; // Conservative padding to prevent wrapping
+  const TARGET_SIZE = Math.min(isPad ? 86 : 54, Math.floor((safeWidth - totalPadding - horizontalGaps) / 13));
+  // A placed slot shows the picture and the letter; the word only where there is room for it.
+  const SLOT_HEIGHT = TARGET_SIZE + (isPad ? 15 : 10);
+  const showPlacedWord = SLOT_HEIGHT >= 80;
+  const placedPictureSize = Math.round(SLOT_HEIGHT * (showPlacedWord ? 0.42 : 0.48));
+  const placedLetterSize = Math.round(SLOT_HEIGHT * (showPlacedWord ? 0.28 : 0.33));
+  const LETTER_SIZE = isPad ? Math.floor(TARGET_SIZE * 0.8) : Math.max(20, Math.min(48, TARGET_SIZE - 6));
 
   const [placedLetters, setPlacedLetters] = useState<string[]>([]);
   const [unplacedLetters, setUnplacedLetters] = useState<LetterItem[]>([]);
   const [nextExpected, setNextExpected] = useState('A');
+  // Short rounds: the board fills a few letters at a time (see touchChunks).
+  const [chunks, setChunks] = useState<string[][] | null>(null);
+  const [chunkIndex, setChunkIndex] = useState(0);
+  const [chunkBanner, setChunkBanner] = useState<string | null>(null);
+  const [lastPlaced, setLastPlaced] = useState<string | null>(null);
+  const chunksRef = useRef<string[][] | null>(null);
+  const chunkIndexRef = useRef(0);
+  const finishedChunk = useRef(-1);
+  const chunkTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    loadProgress().then(p => {
+      const c = touchChunks(p.wins.touch ?? 0);
+      chunksRef.current = c;
+      setChunks(c);
+    });
+    return () => chunkTimers.current.forEach(clearTimeout);
+  }, []);
   const [draggingLetter, setDraggingLetter] = useState<string | null>(null);
-  const [isPaywallVisible, setIsPaywallVisible] = useState(false);
+  // Touch & Move's finger shows on the first letter, and again after a quiet spell or from "?".
+  const guide = useGuide(`${placedLetters.length}-${draggingLetter ?? ''}`);
   const [songFinished, setSongFinished] = useState(false);
-  const [winPhrase, setWinPhrase] = useState("🎵 Listen to the Alphabet Song! 🎵");
+  const [playAgainVisible, setPlayAgainVisible] = useState(false);
+  const [isWinSongActive, setIsWinSongActive] = useState(false);
+  const [winPhrase, setWinPhrase] = useState("Listen to the Alphabet Song!");
   const [highlightedWinLetter, setHighlightedWinLetter] = useState<string | null>(null);
   const [highlightAllWinLetters, setHighlightAllWinLetters] = useState(false);
   const [isWinning, setIsWinning] = useState(false);
   const [gridBottom, setGridBottom] = useState(height * 0.6); // Default fallback
+  const [isLayoutReady, setIsLayoutReady] = useState(false);
   const [settings, setSettings] = useState<AppSettings>({
-    soundEnabled: true,
-    bgMusicEnabled: true,
-    isUppercase: true,
-    autoAdvance: false,
+    ...DEFAULT_SETTINGS,
     letterSize: LETTER_SIZE,
-    gamesPlayed: 0,
-    isPaid: false,
-    difficulty: 'easy',
   });
   
   const isFocused = useIsFocused();
   const targetLayouts = useRef<{ [key: string]: { x: number; y: number; width: number; height: number } }>({});
-  // Use a single ref for the container and calculate slot positions relative to it
-  // This is more robust in New Architecture than measuring 26 individual slots
+  const slotRefs = useRef<{ [key: string]: any }>({});
   const gridLayoutMeasured = useRef(false);
+  const gridRef = useRef<any>(null);
+  const letterItemIdRef = useRef(0);
 
-  const winTimeouts = useRef<NodeJS.Timeout[]>([]);
-  const winTimer = useRef<NodeJS.Timeout | null>(null);
+  const winTimeouts = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const winTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confettiOpacity = useSharedValue(0);
   const winScale = useSharedValue(0);
   const winJump = useSharedValue(0);
   const buttonOpacity = useSharedValue(1);
   const hintOpacity = useSharedValue(0);
-  const hintTimer = useRef<NodeJS.Timeout | null>(null);
+  const fingerProgress = useSharedValue(0);
+  const fingerOpacity = useSharedValue(0);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playAgainPulseStarted = useRef(false);
+  const startPlayAgainPulse = useCallback(() => {
+    if (playAgainPulseStarted.current) return;
+    playAgainPulseStarted.current = true;
+    buttonOpacity.value = withRepeat(
+      withTiming(0.4, { duration: 600 }),
+      -1,
+      true
+    );
+  }, []);
 
-  // Function to update target layouts safely using Reanimated's measure
+  // Function to update target layouts safely using individual measurements
   const updateTargetLayouts = useCallback(() => {
-    // We know the structure of the grid: 13 cols, 2 rows
-    const cols = 13;
-    const padding = isPad ? 100 : (insets.left || 20);
-    const cellWidth = safeWidth / cols;
-    const gridY = 80; 
+    if (!gridRef.current) return;
 
-    ALPHABET.forEach((letter, index) => {
-      const col = index % cols;
-      const row = Math.floor(index / cols);
-      
-      targetLayouts.current[letter] = {
-        x: padding + col * cellWidth,
-        y: gridY + row * (TARGET_SIZE + 20),
-        width: cellWidth,
-        height: TARGET_SIZE + 20,
-      };
-    });
-    
-    setGridBottom(gridY + 2 * (TARGET_SIZE + 20));
-    gridLayoutMeasured.current = true;
-  }, [safeWidth, isPad, TARGET_SIZE, insets.left]);
+    // Re-measure grid after a tiny delay to ensure layout is final
+    setTimeout(() => {
+      if (gridRef.current) {
+        gridRef.current.measureInWindow((gridX: number, gridY: number, gridW: number, gridH: number) => {
+          if (gridY !== undefined && gridH > 0) {
+            setGridBottom(gridY + gridH);
+            
+            // Measure all slots
+            ALPHABET.forEach((letter) => {
+              const ref = slotRefs.current[letter];
+              if (ref) {
+                ref.measureInWindow((x: number, y: number, w: number, h: number) => {
+                  if (x !== undefined && y !== undefined && w > 0 && h > 0) {
+                    targetLayouts.current[letter] = { x, y, width: w, height: h };
+                  }
+                });
+              }
+            });
+
+            gridLayoutMeasured.current = true;
+            setIsLayoutReady(true);
+          }
+        });
+      }
+    }, 300); // Slightly longer delay for stability
+  }, []);
 
   useEffect(() => {
     if (isFocused) {
       // Re-calculate layouts after orientation change
-      const timer = setTimeout(() => {
-        updateTargetLayouts();
-      }, 1000);
-      return () => clearTimeout(timer);
+      // Multiple attempts to ensure we catch the final layout after animations settle
+      [100, 500, 1500].forEach(delay => {
+        setTimeout(updateTargetLayouts, delay);
+      });
     }
   }, [isFocused, updateTargetLayouts]);
 
@@ -184,32 +252,47 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
         setSettings(s);
         console.log(`[PlayScreen] Focus: bgMusicEnabled=${s.bgMusicEnabled}`);
         playBackgroundMusic(s.bgMusicEnabled, 'play');
-        
-        // Strict 3-game limit check on launch (Rule 3.1.1)
-        if (!s.isPaid && s.gamesPlayed >= 3) {
-          // Delay paywall to allow orientation to settle
-          setTimeout(() => {
-            if (isFocused) setIsPaywallVisible(true);
-          }, 1000);
-        }
+        playScreenIntro('play', s.soundEnabled);
       });
     } else {
       console.log('[PlayScreen] Blur: pausing music');
       playBackgroundMusic(false, 'play');
+      stopSound();
+      stopAlphabetSong();
+      setPlayAgainVisible(false);
+      setIsWinSongActive(false);
       if (hintTimer.current) clearTimeout(hintTimer.current);
     }
   }, [isFocused]);
 
   useEffect(() => {
-    initializeLetters();
     return () => {
       if (hintTimer.current) clearTimeout(hintTimer.current);
       if (winTimer.current) clearTimeout(winTimer.current);
       console.log('[PlayScreen] Unmount: pausing music');
       playBackgroundMusic(false, 'play'); 
+      stopSound();
+      stopAlphabetSong();
       winTimeouts.current.forEach(clearTimeout);
     };
   }, []);
+
+  useEffect(() => {
+    if (isLayoutReady && chunks && unplacedLetters.length === 0 && placedLetters.length === 0) {
+      initializeLetters(chunks[0]);
+    }
+  }, [isLayoutReady, chunks]);
+
+  // Fallback for measurement failure (ensure game starts after 3 seconds anyway)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!isLayoutReady && unplacedLetters.length === 0 && placedLetters.length === 0) {
+        console.warn("[PlayScreen] Layout measurement timeout, initializing anyway");
+        setIsLayoutReady(true);
+      }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [isLayoutReady]);
 
   useEffect(() => {
     resetHintTimer();
@@ -232,12 +315,6 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
         );
       }, delay);
     }
-  };
-
-  const toggleCase = () => {
-    const newSettings = { ...settings, isUppercase: !settings.isUppercase };
-    setSettings(newSettings);
-    saveSettings(newSettings);
   };
 
   const toggleMusic = () => {
@@ -287,12 +364,15 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
   const initializeLetters = async (lettersToSpawn: string[] = ALPHABET, excludePlaced: boolean = true) => {
     setIsWinning(false);
     setSongFinished(false);
-    setWinPhrase("🎵 Listen to the Alphabet Song! 🎵");
+    setPlayAgainVisible(false);
+    setIsWinSongActive(false);
+    setWinPhrase("Listen to the Alphabet Song!");
     setHighlightedWinLetter(null);
     setHighlightAllWinLetters(false);
     winScale.value = 0;
     winJump.value = 0;
     buttonOpacity.value = 1;
+    playAgainPulseStarted.current = false;
     
     // Clear all win timeouts
     if (winTimer.current) clearTimeout(winTimer.current);
@@ -357,7 +437,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     });
 
     const initialItems: LetterItem[] = finalLetters.map((letter, index) => ({
-      id: `${letter}-${Date.now()}-${index}`,
+      id: `play-letter-${letter}-${letterItemIdRef.current++}-${index}`,
       letter,
       x: finalPositions[index].x,
       y: finalPositions[index].y, 
@@ -404,7 +484,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
 
     const target = targetLayouts.current[letter];
     const COLLISION_THRESHOLD = 80;
-    const DROP_MARGIN = 40; // Extra pixels of "ease" for children
+    const DROP_MARGIN = isPad ? 45 : 35; // More forgiving on iPad
     
     if (target) {
       const isInside = 
@@ -419,17 +499,23 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
       }
     }
 
+    // Wrong position fallback
     const otherLetters = unplacedLetters.filter(i => i.id !== letterItem.id);
     const safePos = getSafeFallPosition(otherLetters, absX, absY, COLLISION_THRESHOLD);
 
-    playLetterSound('wrong', settings.soundEnabled);
+    if (!isWinSongActive) {
+      // Name the letter the child is holding, so a miss still teaches something.
+      playLetterSound('wrong', settings.soundEnabled);
+      clearVoiceTimers();
+      voiceTimers.current.push(setTimeout(() => playLetterSound(letterItem.letter, settings.soundEnabled), 450));
+    }
 
     setUnplacedLetters(prev => prev.map(item => 
       item.id === letterItem.id 
         ? { ...item, x: safePos.x, y: safePos.y }
         : item
     ));
-  }, [placedLetters, unplacedLetters, settings.soundEnabled, width, height, settings.gamesPlayed, settings.difficulty]);
+  }, [placedLetters, unplacedLetters, settings.soundEnabled, width, height, settings.gamesPlayed, settings.difficulty, isWinSongActive]);
 
   const handleDragUpdate = useCallback((letterItem: LetterItem, absX: number, absY: number) => {
     // Difficulty: Mid/Hard will not auto-fill on match, must be dropped manually
@@ -437,7 +523,7 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     
     const { letter } = letterItem;
     const target = targetLayouts.current[letter];
-    const HOVER_MARGIN = 30; // Slightly tighter than drop margin for better feel
+    const HOVER_MARGIN = isPad ? 35 : 25; // More forgiving auto-fill on iPad
 
     if (target) {
       const isInside = 
@@ -447,30 +533,34 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
         absY <= target.y + target.height + HOVER_MARGIN;
 
       if (isInside) {
-        // Only trigger if not already placed (prevents multiple triggers)
-        setPlacedLetters(prev => {
-          if (prev.includes(letter)) return prev;
-          
-          // If we are here, it's a new placement
-          // Use a timeout or state to ensure we don't call this too many times during drag
+        // Only trigger if not already placed
+        if (!placedLetters.includes(letter)) {
           completeLetter(letterItem);
-          return [...prev, letter];
-        });
+        }
       }
     }
-  }, [unplacedLetters, settings.soundEnabled, settings.difficulty]);
+  }, [unplacedLetters, placedLetters, settings.soundEnabled, settings.difficulty]);
+
+  const voiceTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearVoiceTimers = () => {
+    voiceTimers.current.forEach(clearTimeout);
+    voiceTimers.current = [];
+  };
 
   const completeLetter = (letterItem: LetterItem) => {
     const { letter } = letterItem;
+    recordLetter(letter);
+    setLastPlaced(letter);
     
     setUnplacedLetters(prev => prev.filter(item => item.id !== letterItem.id));
     
-    // Play correct ding first, then the letter sound
-    playLetterSound('correct', settings.soundEnabled).then(() => {
-      setTimeout(() => {
-        playLetterSound(letter, settings.soundEnabled);
-      }, 500);
-    });
+    // Ding, then the letter, then the word. A new placement cancels the previous letter's voice,
+    // so two quick placements never end with the old word over the new letter.
+    clearVoiceTimers();
+    playLetterSound('correct', settings.soundEnabled);
+    voiceTimers.current.push(setTimeout(() => playLetterSound(letter, settings.soundEnabled), 450));
+    voiceTimers.current.push(setTimeout(() => playWordSound(letter, settings.soundEnabled), 1500));
+    cheerOnCorrect(settings.soundEnabled, 2600);
     
     const nextIdx = ALPHABET.indexOf(letter) + 1;
     if (nextIdx < ALPHABET.length) {
@@ -486,15 +576,35 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
       
       if (newPlaced.length === ALPHABET.length) {
         showWinEffect();
-        
-        // Increment games played
-        const newGamesPlayed = settings.gamesPlayed + 1;
-        const newSettings = { ...settings, gamesPlayed: newGamesPlayed };
-        setSettings(newSettings);
-        saveSettings(newSettings);
+      } else {
+        const chunk = chunksRef.current?.[chunkIndexRef.current];
+        if (chunk && chunk.every(l => newPlaced.includes(l))) finishChunk();
       }
       
       return newPlaced;
+    });
+  };
+
+  // A short round is done: a little party, then the next letters arrive.
+  const finishChunk = () => {
+    const index = chunkIndexRef.current;
+    if (finishedChunk.current === index) return;
+    finishedChunk.current = index;
+    const all = chunksRef.current ?? [];
+    const later = (ms: number, fn: () => void) => chunkTimers.current.push(setTimeout(fn, ms));
+    later(1900, () => {
+      setChunkBanner(['Super!', 'Great job!', 'Keep going!'][index % 3]);
+      playSparkleSound(settings.soundEnabled);
+      playCheer(settings.soundEnabled, 150);
+    });
+    later(4000, () => {
+      setChunkBanner(null);
+      const next = index + 1;
+      if (next < all.length) {
+        chunkIndexRef.current = next;
+        setChunkIndex(next);
+        initializeLetters(all[next], false);
+      }
     });
   };
 
@@ -518,7 +628,11 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     
     // Reset all win states
     setIsWinning(true);
+    celebrateWin('touch');
     setSongFinished(false);
+    setPlayAgainVisible(false);
+    setIsWinSongActive(false);
+    playAgainPulseStarted.current = false;
     setHighlightedWinLetter(null);
     setHighlightAllWinLetters(false);
     
@@ -532,13 +646,13 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     // Perfectly synchronized timings based on (0:00, 0:05, 0:09, 0:14, 0:18, 0:23)
     const letterTimings: { [key: string]: number } = {
       // 0:00 - 0:05 (A, B, C, D, E, F, G)
-      'A': 100, 'B': 800, 'C': 1500, 'D': 2200, 'E': 2900, 'F': 3600, 'G': 4300,
+      'A': 500, 'B': 1200, 'C': 1900, 'D': 2600, 'E': 3300, 'F': 4000, 'G': 4700,
       // 0:05 - 0:09 (H, I, J, K, L, M, N, O, P)
-      'H': 5000, 'I': 5500, 'J': 6000, 'K': 6500, 'L': 7000, 'M': 7400, 'N': 7800, 'O': 8200, 'P': 8600,
+      'H': 5200, 'I': 5700, 'J': 6200, 'K': 6700, 'L': 7200, 'M': 7600, 'N': 8000, 'O': 8400, 'P': 8800,
       // 0:09 - 0:14 (Q, R, S, T, U, V)
-      'Q': 9200, 'R': 10000, 'S': 10800, 'T': 11600, 'U': 12400, 'V': 13200,
+      'Q': 9400, 'R': 10200, 'S': 11000, 'T': 11800, 'U': 12600, 'V': 13400,
       // 0:14 - 0:18 (W, X, Y, Z)
-      'W': 14200, 'X': 15200, 'Y': 16200, 'Z': 17200
+      'W': 14400, 'X': 15400, 'Y': 16400, 'Z': 17400
     };
 
     // Start dancing animation
@@ -552,36 +666,34 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     );
 
     const winPhrases = [
-      { time: 0, text: "🎶 A, B, C, D, E, F, G 🎵" },
-      { time: 5000, text: "🎶 H, I, J, K, L, M, N, O, P 🎵" },
-      { time: 9200, text: "🎶 Q, R, S, T, U, V 🎵" },
-      { time: 14200, text: "🎶 W, X, Y, and Z 🎵" },
-      { time: 18000, text: "🎶 Now I know my ABC's 🎵" },
-      { time: 23000, text: "🎶 Next time won't you sing with me! 🎶" },
+      { time: 0, text: "A, B, C, D, E, F, G" },
+      { time: 5000, text: "H, I, J, K, L, M, N, O, P" },
+      { time: 9200, text: "Q, R, S, T, U, V" },
+      { time: 14200, text: "W, X, Y, and Z" },
+      { time: 18000, text: "Now I know my ABC's" },
+      { time: 23000, text: "Next time won't you sing with me!" },
     ];
 
     playSparkleSound(settings.soundEnabled);
     
     // Initial win card text
-    setWinPhrase("🎵 Let's sing together! 🎵");
+    setWinPhrase("Let's sing together!");
 
     // Wait 2s for "Z" sound to finish, then start the song and highlights simultaneously
     winTimer.current = setTimeout(() => {
+      setIsWinSongActive(true);
       // Start the song
       playAlphabetSong(settings.soundEnabled, () => {
         setSongFinished(true);
-        setWinPhrase("You matched the whole alphabet! 🎉");
+        setIsWinSongActive(false);
+        setPlayAgainVisible(true);
+        startPlayAgainPulse();
+        setWinPhrase("You matched the whole alphabet!");
         setHighlightedWinLetter(null);
         setHighlightAllWinLetters(true); // Keep all highlighted at the end
         
         // Restart background music after win song
         playBackgroundMusic(settings.bgMusicEnabled, 'play', true);
-        // Start flashing animation for button
-        buttonOpacity.value = withRepeat(
-          withTiming(0.4, { duration: 600 }),
-          -1,
-          true
-        );
       });
 
       // Synchronize letter highlights with song (started at the same time)
@@ -600,6 +712,8 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
           if (p.time === 18000) {
             setHighlightedWinLetter(null);
             setHighlightAllWinLetters(true);
+            setPlayAgainVisible(true);
+            startPlayAgainPulse();
           }
         }, p.time);
         winTimeouts.current.push(t);
@@ -626,142 +740,62 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     transform: [{ scale: withSpring(hintOpacity.value > 0 ? 1.1 : 1) }]
   }));
 
-  const handlePurchase = async () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    Alert.prompt(
-      "Parents Only",
-      `To protect your child, please solve: ${a} + ${b} = ?\n\nFull version is $0.99`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              completePurchase();
-            } else {
-              Alert.alert("Oops!", "That's not correct. Try again!");
-            }
-          } 
-        }
-      ]
-    );
-  };
+  const fingerGuideItem = useMemo(() => {
+    if (placedLetters.length !== 0 && !guide.show) return null;
+    if (!unplacedLetters.length || draggingLetter || isWinning || isWinSongActive || !isLayoutReady) return null;
+    const item = unplacedLetters.find(i => i.letter === nextExpected) ?? unplacedLetters[0];
+    const target = targetLayouts.current[item.letter];
+    if (!target) return null;
+    return { item, target };
+  }, [placedLetters.length, guide.show, unplacedLetters, draggingLetter, isWinning, isWinSongActive, isLayoutReady, nextExpected]);
 
-  const handleRestore = async () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for Restore (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to restore purchases: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              performRestore();
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
-  };
+  const fingerStartX = fingerGuideItem ? fingerGuideItem.item.x + LETTER_SIZE / 2 : 0;
+  const fingerStartY = fingerGuideItem ? fingerGuideItem.item.y + LETTER_SIZE / 2 : 0;
+  const fingerDx = fingerGuideItem ? (fingerGuideItem.target.x + fingerGuideItem.target.width / 2) - fingerStartX : 0;
+  const fingerDy = fingerGuideItem ? (fingerGuideItem.target.y + fingerGuideItem.target.height / 2) - fingerStartY : 0;
 
-  const performRestore = async () => {
-    // IMPORTANT: Implement real StoreKit restore logic here
-    // For now, we simulate a successful restore if they've "purchased" before
-    const s = await loadSettings();
-    if (s.isPaid) {
-      setSettings(s);
-      setIsPaywallVisible(false);
-      Alert.alert("Restored", "Your previous purchase has been restored!");
+  const animatedFingerStyle = useAnimatedStyle(() => ({
+    opacity: fingerOpacity.value,
+    transform: [
+      { translateX: fingerDx * fingerProgress.value },
+      { translateY: fingerDy * fingerProgress.value },
+      { scale: 1 - fingerProgress.value * 0.15 },
+    ],
+  }));
+
+  useEffect(() => {
+    if (fingerGuideItem) {
+      fingerOpacity.value = withTiming(1, { duration: 300 });
+      fingerProgress.value = 0;
+      fingerProgress.value = withRepeat(
+        withSequence(
+          withTiming(0, { duration: 0 }),
+          withTiming(1, { duration: 1200 }),
+          withTiming(1, { duration: 300 }),
+          withTiming(0, { duration: 0 }),
+          withTiming(0, { duration: 500 })
+        ),
+        -1,
+        false
+      );
     } else {
-      Alert.alert("Not Found", "No previous purchases were found for this account.");
+      fingerOpacity.value = withTiming(0, { duration: 200 });
+      fingerProgress.value = withTiming(0, { duration: 200 });
     }
-  };
-
-  const openPrivacyPolicy = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for External Links (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open Privacy Policy: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('https://flybrewx.github.io/ABC-IOS/abc-privacy.html');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
-  };
-
-  const openTermsOfService = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for External Links (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open Terms of Service: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('https://flybrewx.github.io/ABC-IOS/abc-terms.html');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
-  };
-
-  const completePurchase = async () => {
-    // IMPORTANT: For App Store submission, you MUST implement real In-App Purchase logic
-    // using StoreKit (via react-native-iap or expo-in-app-purchases) to comply with Rule 3.1.1.
-    // The code below is a placeholder for local testing.
-    
-    const newSettings = { ...settings, isPaid: true };
-    setSettings(newSettings);
-    await saveSettings(newSettings);
-    setIsPaywallVisible(false);
-    Alert.alert("Thank You!", "The full version is now unlocked!");
-  };
+  }, [fingerGuideItem, fingerOpacity, fingerProgress]);
 
   const handlePlayAgain = () => {
     if (isWinning && !songFinished) return; // Prevent restart while song is playing
     
-    if (!settings.isPaid && settings.gamesPlayed >= 3) {
-      setIsPaywallVisible(true);
-      return;
-    }
+    stopAlphabetSong();
 
     // Reset Win State
     setIsWinning(false);
     setSongFinished(false);
-    setWinPhrase("🎵 Listen to the Alphabet Song! 🎵");
+    setPlayAgainVisible(false);
+    setIsWinSongActive(false);
+    playAgainPulseStarted.current = false;
+    setWinPhrase("Listen to the Alphabet Song!");
     setHighlightedWinLetter(null);
     setHighlightAllWinLetters(false);
     winJump.value = 0;
@@ -774,8 +808,22 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
     setPlacedLetters([]);
     setNextExpected('A');
     unloadAllSounds(true);
+    // Multiple measurements for robustness
+    setTimeout(updateTargetLayouts, 100);
+    setTimeout(updateTargetLayouts, 500);
     playBackgroundMusic(settings.bgMusicEnabled, 'play', true);
-    initializeLetters(ALPHABET, false);
+    chunkTimers.current.forEach(clearTimeout);
+    chunkTimers.current = [];
+    setChunkBanner(null);
+    finishedChunk.current = -1;
+    loadProgress().then(p => {
+      const c = touchChunks(p.wins.touch ?? 0);
+      chunksRef.current = c;
+      chunkIndexRef.current = 0;
+      setChunks(c);
+      setChunkIndex(0);
+      initializeLetters(c[0], false);
+    });
   };
 
   const decorations = useRef(
@@ -791,59 +839,61 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
   ).current;
 
   return (
-    <ImageBackground
-      source={require('../../Background.png')}
-      style={styles.container}
-      resizeMode="cover"
-    >
-      <View style={styles.overlay} />
-      {decorations}
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.header}>
-          <PrimaryButton
-            label="←"
-            onPress={() => navigation.goBack()}
-            size="small"
-            variant="secondary"
-          />
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>ABC Learning</Text>
-            {!settings.isPaid && (
-              <View style={styles.trialBadge}>
-                <Text style={styles.trialText}>
-                  {Math.max(0, 3 - settings.gamesPlayed)} FREE GAMES LEFT
-                </Text>
+    <View style={styles.container}>
+      <ImageBackground
+        source={require('../../assets/images/background.png')}
+        style={styles.backgroundImage}
+        resizeMode="cover"
+        imageStyle={{ width: '100%', height: '100%' }}
+      >
+        <View style={styles.overlay} />
+        {decorations}
+        <SafeAreaView style={styles.safeArea}>
+          <View style={styles.header}>
+            {(!isWinning || songFinished) && (
+              <View style={styles.headerSide}>
+                <GameBackButton onPress={() => navigation.goBack()} />
+                <HelpButton onPress={() => { playScreenIntro('play', settings.soundEnabled); guide.replay(); }} />
               </View>
             )}
-            <View style={styles.starsContainer}>
-              {[1, 2, 3, 4, 5].map(star => (
-                <Text key={star} style={[
-                  styles.star,
-                  placedLetters.length >= star * 5 && styles.starFilled
-                ]}>
-                  ★
-                </Text>
-              ))}
+            <View style={styles.headerCenter}>
+              <Text style={styles.headerTitle}>ABC Learning</Text>
+              <View style={styles.starsContainer}>
+                {[1, 2, 3, 4, 5].map(star => (
+                  <Image
+                    key={star}
+                    source={placedLetters.length >= star * 5 ? ICONS.goalStarOn : ICONS.goalStarOff}
+                    style={styles.star}
+                    resizeMode="contain"
+                    accessible={false}
+                  />
+                ))}
+              </View>
+            </View>
+            <View style={styles.headerRight}>
+              {(!isWinning || songFinished) && (
+                <TouchableOpacity
+                  onPress={toggleMusic}
+                  style={styles.musicToggle}
+                  accessibilityRole="button"
+                  accessibilityLabel={settings.bgMusicEnabled ? 'Music on. Turn music off' : 'Music off. Turn music on'}
+                >
+                  <Image source={settings.bgMusicEnabled ? ICONS.musicOn : ICONS.musicOff} style={styles.musicIcon} resizeMode="contain" accessible={false} />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
-          <View style={styles.headerRight}>
-            <TouchableOpacity onPress={toggleMusic} style={styles.musicToggle}>
-              <Text style={styles.caseToggleText}>
-                {settings.bgMusicEnabled ? '🔊' : '🔇'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={toggleCase} style={styles.caseToggle}>
-              <Text style={styles.caseToggleText}>
-                {settings.isUppercase ? 'A' : 'a'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
 
-        <View style={styles.gameContainer}>
-          <View 
-            style={styles.alphabetGrid}
-          >
+          <View style={styles.gameContainer}>
+            <View 
+              ref={gridRef as any}
+              onLayout={updateTargetLayouts}
+              style={[
+                styles.alphabetGrid,
+                highlightAllWinLetters && { gap: isPad ? 12 : 4 }
+              ]}
+              collapsable={false}
+            >
             {ALPHABET_DATA.map((item) => {
               const letter = item.char;
               const isVowel = item.isVowel;
@@ -865,10 +915,16 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
               return (
                 <Animated.View 
                   key={letter} 
+                  ref={(el: any) => slotRefs.current[letter] = el}
+                  collapsable={false}
                   style={[
                     styles.targetSlot,
+                    // Size from this screen, so 13 slots fit per row on every device.
+                    { width: TARGET_SIZE, height: TARGET_SIZE + (isPad ? 15 : 10) },
                     placedLetters.includes(letter) && { borderColor: letterColor, borderStyle: 'solid' },
                     placedLetters.includes(letter) && { backgroundColor: letterColor + '15' },
+                    // Letters for a later short round wait quietly.
+                    !placedLetters.includes(letter) && chunks && !chunks[chunkIndex]?.includes(letter) && !isWinning && { opacity: 0.35 },
                     isWinHighlight && { 
                       backgroundColor: colors.accent + '60', 
                       borderColor: colors.accent, 
@@ -889,23 +945,47 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
                     <TouchableOpacity 
                       style={styles.placedContent}
                       onPress={() => {
+                        if (isWinSongActive) return;
                         playSparkleSound(settings.soundEnabled);
-                        playLetterSound(letter, settings.soundEnabled);
+                        playLetterSound('correct', settings.soundEnabled);
+                        setTimeout(() => {
+                          playLetterSound(letter, settings.soundEnabled);
+                          setTimeout(() => {
+                            playWordSound(letter, settings.soundEnabled);
+                          }, 1200);
+                        }, 500);
                       }}
                       activeOpacity={0.7}
                     >
-                      <Text style={styles.emojiText}>{item.emoji}</Text>
-                      <Text style={[styles.targetText, styles.targetTextVisible, { color: letterColor }]}>
-                        {settings.isUppercase ? letter : letter.toLowerCase()}
+                      {LETTER_IMAGES[letter] ? (
+                        <Image
+                          source={LETTER_IMAGES[letter]}
+                          style={{ width: placedPictureSize, height: placedPictureSize }}
+                          resizeMode="contain"
+                          accessible={false}
+                        />
+                      ) : (
+                        <Text style={{ fontSize: Math.round(placedPictureSize * 0.8), lineHeight: placedPictureSize }}>{item.emoji}</Text>
+                      )}
+                      <Text
+                        style={[
+                          styles.targetText,
+                          styles.targetTextVisible,
+                          { color: letterColor, fontSize: placedLetterSize, lineHeight: Math.round(placedLetterSize * 1.15) },
+                        ]}
+                      >
+                        {letter}
                       </Text>
-                      <Text style={styles.wordText}>{item.word}</Text>
+                      {showPlacedWord ? (
+                        <Text style={styles.wordText} numberOfLines={1} adjustsFontSizeToFit>{item.word}</Text>
+                      ) : null}
                     </TouchableOpacity>
                   ) : (
                     <Text style={[
                       styles.targetText, 
                       settings.difficulty === 'hard' && { opacity: 0 }
                     ]}>
-                      {settings.isUppercase ? letter : letter.toLowerCase()}
+                      {true ? letter : letter.toLowerCase()}
                     </Text>
                   )}
                 </Animated.View>
@@ -915,20 +995,21 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
 
           {unplacedLetters.length === 0 && (
             <Animated.View style={[styles.winContainer, winAnimatedStyle]}>
+              <PrimaryButton
+                label="Lobby"
+                onPress={() => navigation.popTo('WorldMap')}
+                variant="secondary"
+                size="small"
+                style={styles.lobbyButton}
+              />
               <LinearGradient
                 colors={['#FFF9C4', '#FFF']}
                 style={styles.winCard}
               >
-                <Text style={styles.trophy}>🏆✨🌈</Text>
-                <Text style={styles.winText}>🌟 AMAZING JOB! 🌟</Text>
-                <Text style={styles.winSubText}>
-                  {winPhrase}
-                </Text>
-                
-                {songFinished && (
+                {playAgainVisible && (
                   <Animated.View style={[styles.winButtonContainer, buttonAnimatedStyle]}>
                     <PrimaryButton 
-                      label="PLAY AGAIN! 🎈" 
+                      label="AMAZING JOB!" 
                       onPress={() => {
                         winScale.value = withTiming(0);
                         handlePlayAgain();
@@ -939,6 +1020,20 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
                     />
                   </Animated.View>
                 )}
+                <Text style={styles.playAgainLabel}>PLAY AGAIN</Text>
+                <Image source={ICONS.winTrophy} style={styles.trophy} resizeMode="contain" accessible={false} />
+                <View style={styles.iconRow}>
+                  <Image source={ICONS.goalStarOn} style={styles.winStar} resizeMode="contain" accessible={false} />
+                  <Text style={styles.winText}>AMAZING JOB!</Text>
+                  <Image source={ICONS.goalStarOn} style={styles.winStar} resizeMode="contain" accessible={false} />
+                </View>
+                <View style={styles.iconRow}>
+                  <Image source={ICONS.note1} style={styles.winNote} resizeMode="contain" accessible={false} />
+                  <Text style={[styles.winSubText, styles.shrink]}>
+                    {winPhrase}
+                  </Text>
+                  <Image source={ICONS.note2} style={styles.winNote} resizeMode="contain" accessible={false} />
+                </View>
               </LinearGradient>
             </Animated.View>
           )}
@@ -952,12 +1047,30 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
             key={item.id}
             letter={item.letter}
             isVowel={data?.isVowel || false}
-            isUppercase={settings.isUppercase}
+            isUppercase={true}
+            useAbsolutePosition
+            disabled={isWinSongActive}
             x={item.x}
             y={item.y}
-            onTap={() => {}}
+            onTap={() => {
+              // Only auto-fill if the letter is already near its target
+              // This prevents accidental jumps from long distances when clicking
+              const target = targetLayouts.current[item.letter];
+              if (target) {
+                const DISTANCE_THRESHOLD = isPad ? 120 : 80;
+                // Calculate distance between letter's current resting position and its target
+                const dx = item.x - target.x;
+                const dy = item.y - target.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < DISTANCE_THRESHOLD) {
+                  completeLetter(item);
+                }
+              }
+            }}
             onDoubleTap={() => {}}
             onPress={(l) => {
+              if (isWinSongActive) return;
               playSparkleSound(settings.soundEnabled);
               playLetterSound(l, settings.soundEnabled);
             }}
@@ -970,70 +1083,49 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ navigation }) => {
         );
       })}
 
-      <Modal
-        visible={isPaywallVisible}
-        transparent={true}
-        animationType="slide"
-      >
-        <View style={styles.paywallOverlay}>
-          <View style={styles.paywallContent}>
-            <Text style={styles.paywallTrophy}>🎁</Text>
-            <Text style={styles.paywallTitle}>Keep the Fun Going!</Text>
-            <Text style={styles.paywallText}>
-              You've played your 3 free games. Unlock the full version for unlimited play and all future updates!
-            </Text>
-            <Text style={styles.paywallPrice}>Only $0.99</Text>
-            
-            <PrimaryButton 
-              label="UNLOCK EVERYTHING! 🚀" 
-              onPress={handlePurchase}
-              style={styles.paywallButton}
-            />
-
-            <TouchableOpacity 
-              style={styles.restoreButton} 
-              onPress={handleRestore}
-            >
-              <Text style={styles.restoreText}>Restore Previous Purchase</Text>
-            </TouchableOpacity>
-
-            <View style={styles.legalFooter}>
-              <TouchableOpacity onPress={openPrivacyPolicy}>
-                <Text style={styles.legalFooterLink}>Privacy Policy</Text>
-              </TouchableOpacity>
-              <Text style={styles.legalFooterSeparator}>|</Text>
-              <TouchableOpacity onPress={openTermsOfService}>
-                <Text style={styles.legalFooterLink}>Terms of Service</Text>
-              </TouchableOpacity>
-            </View>
-            
-            <TouchableOpacity 
-              style={styles.paywallClose} 
-              onPress={() => {
-                setIsPaywallVisible(false);
-                navigation.goBack();
-              }}
-            >
-              <Text style={styles.paywallCloseText}>Maybe Later</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
       <Animated.View style={[styles.confetti, confettiStyle]} pointerEvents="none">
-        <Text style={styles.confettiText}>🎊 SUPER! 🎊</Text>
+        <View style={styles.iconRow}>
+          <Image source={ICONS.party} style={styles.confettiIcon} resizeMode="contain" accessible={false} />
+          <Text style={styles.confettiText}>SUPER!</Text>
+          <Image source={ICONS.party} style={[styles.confettiIcon, styles.flipX]} resizeMode="contain" accessible={false} />
+        </View>
       </Animated.View>
+
+      {fingerGuideItem && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.fingerGuide,
+            {
+              left: fingerStartX - (isPad ? 32 : 24),
+              top: fingerStartY - (isPad ? 32 : 24),
+            },
+            animatedFingerStyle,
+          ]}
+        >
+          <Image source={ICONS.guideHand} style={styles.fingerEmoji} resizeMode="contain" accessible={false} />
+        </Animated.View>
+      )}
+      <WinCelebration title={chunkBanner} subtitle="More letters are coming!" color="#FF6B6B" />
+      <TodayLetterBadge letter={isWinning ? null : lastPlaced} top={isPad ? 230 : 150} />
     </ImageBackground>
+  </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#FFB6C1', // Fallback color
+  },
+  backgroundImage: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 182, 193, 0.4)', // Tint to match home screen
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255, 182, 193, 0.4)',
   },
   decoText: {
     fontSize: 32,
@@ -1055,18 +1147,6 @@ const styles = StyleSheet.create({
     fontSize: isPad ? 28 : 20,
     color: colors.text,
   },
-  trialBadge: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    marginTop: isPad ? 2 : 0,
-  },
-  trialText: {
-    fontSize: isPad ? 10 : 8,
-    color: '#FFF',
-    fontWeight: '800',
-  },
   headerCenter: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -1075,13 +1155,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: isPad ? 2 : 1,
   },
-  star: {
-    fontSize: isPad ? 16 : 12,
-    color: '#DDD',
-  },
-  starFilled: {
-    color: '#FFD700',
-  },
+  star: { width: isPad ? 20 : 15, height: isPad ? 20 : 15 },
+  musicIcon: { width: 26, height: 26 },
+  iconRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isPad ? 10 : 6, maxWidth: '100%' },
+  shrink: { flexShrink: 1 },
+  winStar: { width: isPad ? 40 : 22, height: isPad ? 40 : 22 },
+  winNote: { width: isPad ? 22 : 14, height: isPad ? 22 : 14, marginBottom: isPad ? spacing.xl : spacing.md },
+  confettiIcon: { width: 52, height: 52 },
+  flipX: { transform: [{ scaleX: -1 }] },
+  decoImage: { width: 40, height: 40 },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1117,10 +1199,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 2,
   },
-  caseToggleText: {
-    ...typography.h3,
-    color: colors.primary,
-  },
   gameContainer: {
     flex: 1,
     padding: isPad ? spacing.sm : spacing.xs,
@@ -1129,24 +1207,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: isPad ? 8 : 2, // 2px gap to ensure 13 items fit perfectly in 2 lines
+    gap: isPad ? 12 : 4,
     paddingVertical: isPad ? spacing.sm : spacing.xs,
-    paddingHorizontal: isPad ? spacing.xl : 5, // Maximize width usage on iPhone
+    paddingHorizontal: isPad ? spacing.xl : 5,
+    borderRadius: isPad ? 28 : 18,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.85)',
   },
   targetSlot: {
     width: TARGET_SIZE,
-    height: TARGET_SIZE + (isPad ? 15 : 10), // Even more compact on phone
-    borderRadius: 8, // Smaller radius for smaller box
-    borderWidth: 1.5,
-    borderColor: 'rgba(0,0,0,0.1)',
+    height: TARGET_SIZE + (isPad ? 15 : 10),
+    borderRadius: isPad ? 14 : 10,
+    borderWidth: 2,
+    borderColor: 'rgba(120,140,170,0.35)',
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.85)',
     overflow: 'hidden',
   },
   hintOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255, 215, 0, 0.3)',
     borderRadius: 6,
   },
@@ -1156,78 +1238,89 @@ const styles = StyleSheet.create({
   },
   targetText: {
     ...typography.h3,
-    color: 'rgba(0,0,0,0.1)',
+    color: 'rgba(60,80,110,0.22)',
     fontSize: isPad ? 28 : 18,
+    fontWeight: '900',
   },
   targetTextVisible: {
     opacity: 1,
     fontSize: isPad ? 32 : 20,
     fontWeight: '700',
   },
-  emojiText: {
-    fontSize: isPad ? 32 : 16,
-    marginBottom: -2,
-  },
   wordText: {
-    fontSize: isPad ? 14 : 8,
+    fontSize: isPad ? 13 : 8,
+    lineHeight: isPad ? 15 : 10,
     fontWeight: '700',
-    marginTop: -1,
+    color: colors.text,
+    maxWidth: '94%',
   },
   scatteredLetter: {
     position: 'absolute',
   },
   winContainer: {
-    position: 'absolute',
-    top: isPad ? height * 0.5 : height * 0.6, // Move down to be below the grid letters
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: isPad ? height * 0.05 : 10,
+    ...StyleSheet.absoluteFill,
     zIndex: 1000,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: isPad ? spacing.lg : spacing.md,
+    backgroundColor: 'rgba(255, 255, 255, 0.75)', // Reduced opacity for better visibility
   },
   winCard: {
-    padding: isPad ? spacing.xl : spacing.sm, // Reduced padding for phone
-    borderRadius: isPad ? 40 : 20,
+    padding: isPad ? spacing.xl : spacing.md, 
+    borderRadius: isPad ? 40 : 28,
     alignItems: 'center',
-    width: isPad ? '100%' : '90%', // Slightly narrower on phone landscape
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#FFF',
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 15 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.2,
     shadowRadius: 30,
     elevation: 20,
-    borderWidth: isPad ? 4 : 2,
-    borderColor: '#FFD700',
+    borderWidth: isPad ? 6 : 4,
+    borderColor: '#FFE38A',
   },
   winText: {
     ...typography.h1,
     color: colors.primary,
     fontWeight: '900',
-    fontSize: isPad ? 40 : 15, // Reduced from 18 to 15 to fit phone landscape
+    fontSize: isPad ? 40 : 22,
     textAlign: 'center',
-    marginVertical: isPad ? spacing.xl : 10, // Increased margin for Amazing Job text
+    marginVertical: isPad ? spacing.xl : spacing.sm,
   },
   winSubText: {
     ...typography.h3,
     color: colors.textLight,
     textAlign: 'center',
-    marginBottom: isPad ? spacing.xl : spacing.sm,
-    lineHeight: isPad ? 32 : 18,
-    fontSize: isPad ? 18 : 10, // Reduced from 12 to 10
+    marginBottom: isPad ? spacing.xl : spacing.md,
+    lineHeight: isPad ? 32 : 20,
+    fontSize: isPad ? 18 : 12,
+  },
+  playAgainLabel: {
+    ...typography.h3,
+    letterSpacing: 2,
+    color: colors.primary,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: isPad ? spacing.sm : spacing.xs,
+    fontSize: isPad ? 18 : 14,
   },
   winButton: {
     width: '100%',
-    height: isPad ? 70 : 44, // Slightly shorter for phone landscape
-    borderRadius: isPad ? 35 : 22,
+    height: isPad ? 70 : 48,
+    borderRadius: isPad ? 35 : 24,
   },
   winButtonContainer: {
-    width: isPad ? '90%' : '70%',
+    width: '100%',
     alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: isPad ? spacing.md : spacing.sm,
   },
   trophy: {
-    fontSize: isPad ? 100 : 30, // Reduced from 36 to 30
+    width: isPad ? 120 : 56,
+    height: isPad ? 120 : 56,
     marginBottom: isPad ? 10 : 5,
-    transform: [{ scale: isPad ? 1.2 : 1.0 }],
   },
   confetti: {
     position: 'absolute',
@@ -1244,87 +1337,16 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 2, height: 2 },
     textShadowRadius: 5,
   },
-  paywallOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.xl,
+  headerSide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  fingerGuide: {
+    position: 'absolute',
+    zIndex: 500,
   },
-  paywallContent: {
-    backgroundColor: '#FFF',
-    borderRadius: 30,
-    padding: spacing.xl,
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  paywallTrophy: {
-    fontSize: 60,
-    marginBottom: spacing.md,
-  },
-  paywallTitle: {
-    ...typography.h2,
-    color: colors.primary,
-    textAlign: 'center',
-    marginBottom: spacing.md,
-  },
-  paywallText: {
-    ...typography.bodyLarge,
-    textAlign: 'center',
-    color: colors.textLight,
-    lineHeight: 24,
-    marginBottom: spacing.lg,
-  },
-  paywallPrice: {
-    ...typography.h1,
-    color: colors.accent,
-    marginBottom: spacing.xl,
-  },
-  paywallButton: {
-    width: '100%',
-    height: 60,
-  },
-  restoreButton: {
-    marginTop: spacing.md,
-    padding: spacing.sm,
-  },
-  restoreText: {
-    ...typography.label,
-    color: colors.primary,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-  },
-  paywallClose: {
-    marginTop: spacing.md,
-    padding: spacing.md,
-  },
-  paywallCloseText: {
-    ...typography.label,
-    color: colors.textLight,
-    textDecorationLine: 'underline',
-  },
-  legalFooter: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-    gap: spacing.xs,
-  },
-  legalFooterLink: {
-    ...typography.caption,
-    color: colors.textLight,
-    textDecorationLine: 'underline',
-    fontWeight: '600',
-  },
-  legalFooterSeparator: {
-    ...typography.caption,
-    color: colors.textLight,
-    opacity: 0.5,
+  fingerEmoji: { width: isPad ? 80 : 60, height: isPad ? 80 : 60 },
+  lobbyButton: {
+    position: 'absolute',
+    top: isPad ? spacing.xl : spacing.md,
+    left: isPad ? spacing.lg : spacing.md,
+    zIndex: 1010,
   },
 });

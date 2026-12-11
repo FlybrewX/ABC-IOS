@@ -1,0 +1,49 @@
+node_modules/
+.expo/
+.expo-shared/
+dist/
+npm-debug.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+web-build/
+.env
+.env.local
+.env.production
+.DS_Store
+*.log
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Local tooling, design exports, and validation artifacts are not app sources.
+/.git
+/.expo-export-check/
+/.bingo-export/
+/.bingo-native-export/
+/.zencoder/
+/.zenflow/
+/AppIcons/
+/AppIcons (4)/
+/audit-screens/
+/dist-audit/
+/docs/
+/letter sound/
+/Sounds/
+/scripts/
+/test/
+/tests/
+/*.mp3
+
+# Local App Store marketing package; never include it in an app build archive.
+/AppStore_V1.3.0/
+/AppStore_V1.3.0.zip
+/.native-store-captures/
+/AppStore_Followup/
+/AppStore_Followup.zip
+/AppStore_V1.3.1/

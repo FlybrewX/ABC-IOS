@@ -1,32 +1,50 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isLegacyStoredSettings, SETTINGS_VERSION } from '../config/access';
+
+export type DifficultyLevel = 'easy' | 'mid' | 'hard';
 
 export interface AppSettings {
   soundEnabled: boolean;
   bgMusicEnabled: boolean;
-  isUppercase: boolean;
-  autoAdvance: boolean;
   letterSize: number;
   gamesPlayed: number;
   isPaid: boolean;
+  /** Installed before paid unlock shipped: every activity stays open. */
+  legacyFreeAccess: boolean;
+  settingsVersion: number;
+  difficulty: DifficultyLevel;
 }
 
 const SETTINGS_KEY = '@abc_touch_move_settings';
 
-const DEFAULT_SETTINGS: AppSettings = {
+export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
   bgMusicEnabled: true,
-  isUppercase: true,
-  autoAdvance: false,
   letterSize: 150,
   gamesPlayed: 0,
   isPaid: false,
+  legacyFreeAccess: false,
+  settingsVersion: SETTINGS_VERSION,
+  difficulty: 'easy',
 };
 
 export const loadSettings = async (): Promise<AppSettings> => {
   try {
     const stored = await AsyncStorage.getItem(SETTINGS_KEY);
     if (stored) {
-      return JSON.parse(stored);
+      const parsed = JSON.parse(stored);
+      if (isLegacyStoredSettings(parsed)) {
+        const migrated: AppSettings = {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          legacyFreeAccess: true,
+          settingsVersion: SETTINGS_VERSION,
+        };
+        await saveSettings(migrated);
+        return migrated;
+      }
+      // Ensure all keys from DEFAULT_SETTINGS exist (e.g. when adding new settings)
+      return { ...DEFAULT_SETTINGS, ...parsed };
     }
     return DEFAULT_SETTINGS;
   } catch (error) {

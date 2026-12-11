@@ -3,6 +3,8 @@
 An interactive, kid-friendly React Native app that teaches the alphabet through touch, drag, and sound.
 
 **Features:**
+- All activities are currently free, with unlimited play.
+- **Color Closet:** Build a complete outfit in ten steps: T-shirt, pants, socks, shoes, cap, gloves, headphones, sunglasses, watch, then a backpack. Listen for the color and item (for example, “Find the pink T-shirt”) from a palette of 10 colors, choose between three items, and drag the matching piece onto your friend. The girl's recorded prompt repeats with a four-second pause until the child answers. Each correct piece stays on as the game celebrates and moves to the next item automatically.
 - 📝 Big, colorful A–Z letters
 - 🔊 Tap to hear letter pronunciation  
 - 👆 Drag letters around the screen
@@ -52,6 +54,8 @@ EOF
 npm start
 ```
 
+The mobile project uses **Expo SDK 58**. Open it with Expo Go for SDK 58. The app and Expo Go must use the same SDK version.
+
 - Press **`i`** for iOS simulator, OR
 - Scan the QR code with **Expo Go** app on your iPhone
 
@@ -80,7 +84,7 @@ src/
 
 ## 🛠 Technology Stack
 
-- **Framework**: Expo 51 + React Native
+- **Framework**: Expo SDK 58 + React Native 0.88
 - **Language**: TypeScript
 - **Gestures**: react-native-gesture-handler
 - **Animations**: react-native-reanimated
@@ -93,9 +97,11 @@ src/
 
 ### Home Screen
 - Welcome title and instructions
-- "Play A–Z" button
-- "Settings" button
-- Soft gradient background
+- World Map button for all learning activities
+- Music on/off and parent settings controls
+- Phone landscape layout keeps the mascot, map button, and sing-along together without scrolling
+- Phone World Map fits every game in four columns and two rows, or two columns and four rows in portrait
+- [Phone layout details and previews](docs/phone-home-map.md)
 
 ### Play Screen
 - Large, draggable letter in center
@@ -220,3 +226,15 @@ Open source - feel free to modify and distribute.
 ---
 
 **Made with ❤️ for kids learning their ABCs!**
+
+## Alphabet Bingo
+
+Open **World Map** from the home page, then choose **Alphabet Bingo**. Choose
+Big letters or Small letters on the first page, then tap a 3×3, 4×4, or 5×5 board on the next page
+to start automatically. The large letter grid fills the play area. Listen, tap
+the matching letters, and complete a row, column, or diagonal. Touch, mouse,
+swipes, and web keyboard navigation are supported. Calls repeat automatically.
+
+Run `npm run web` to play, `npm test` for game/audio tests, and `npm run typecheck`
+for TypeScript checks. See [the Bingo guide](docs/alphabet-bingo.md) for controls,
+implementation files, native validation, and audio behavior.

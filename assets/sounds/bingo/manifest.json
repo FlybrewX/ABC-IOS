@@ -1,0 +1,58 @@
+{
+  "model": "ResembleAI/chatterbox-nano",
+  "model_revision": "71ccd1d0081b430592cea481f4307e764e07bc64",
+  "method": "Locally synthesized narration conditioned on the existing girl mode-intro recordings.",
+  "sample_rate": 24000,
+  "reference_sources": [
+    {
+      "file": "assets/sounds/intro_play.mp3",
+      "sha256": "516b29f526b4c429d8a8b946ed5724d69b25532bca5da4fc259b054bd0cfdd22"
+    },
+    {
+      "file": "assets/sounds/intro_bubblePop.mp3",
+      "sha256": "d946ca04776fd5b6bdfdf037e0a0783189bf768b282d8af8d36a6329f9a57d7c"
+    },
+    {
+      "file": "assets/sounds/intro_imageMode.mp3",
+      "sha256": "251c0f1d94ef6b605bc363ea15786fc8f9aff4442369b1f970d061c6af4b4e1c"
+    }
+  ],
+  "clips": [
+    {
+      "file": "welcome.wav",
+      "text": "Welcome to Alphabet Bingo!",
+      "transcript": "Welcome to Alphabet Bingo!",
+      "seed": 2026107600,
+      "seconds": 2.04,
+      "speaker_similarity": 0.8756,
+      "sha256": "83bbb0aa680bfce006c5e6bc72c7e287ca1afb3a8f3acf6b3e0f602694e32e95"
+    },
+    {
+      "file": "pick-letters.wav",
+      "text": "Pick your letters!",
+      "transcript": "Pick your letters.",
+      "seed": 2026107700,
+      "seconds": 1.36,
+      "speaker_similarity": 0.8128,
+      "sha256": "b7d689ea2b1fc35590cdaf7e0dfefe0bac93fba318e3f93e34c3f70d452a6303"
+    },
+    {
+      "file": "pick-board.wav",
+      "text": "Pick your board. Tap a board to play!",
+      "transcript": "Pick your board. Tap a board to play.",
+      "seed": 2026107800,
+      "seconds": 2.72,
+      "speaker_similarity": 0.9052,
+      "sha256": "4539668b3719232b06bda2ddab7215c81dc170ce8a15f2a9569bb51864b82a33"
+    },
+    {
+      "file": "yay-bingo.wav",
+      "text": "Yay, Bingo!",
+      "transcript": "Yay, bingo!",
+      "seed": 2026107900,
+      "seconds": 1.56,
+      "speaker_similarity": 0.8607,
+      "sha256": "ea8d14080084748d251c91dfef1906ddd6df115fc2f3036736df3d3ebfd99bdf"
+    }
+  ]
+}

@@ -18,7 +18,7 @@ export const ALPHABET_DATA: LetterData[] = [
   { char: 'I', word: 'Ice Cream', emoji: '🍦', isVowel: true },
   { char: 'J', word: 'Jump', emoji: '🏃', isVowel: false },
   { char: 'K', word: 'Kite', emoji: '🪁', isVowel: false },
-  { char: 'L', word: 'Lamp', emoji: '💡', isVowel: false },
+  { char: 'L', word: 'Lamb', emoji: '🐑', isVowel: false },
   { char: 'M', word: 'Moon', emoji: '🌙', isVowel: false },
   { char: 'N', word: 'Net', emoji: '🕸️', isVowel: false },
   { char: 'O', word: 'Owl', emoji: '🦉', isVowel: true },

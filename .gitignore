@@ -12,6 +12,11 @@ npm-debug.*
 web-build/
 .env
 .env.local
+
+# Temporary native screenshot artifacts from the isolated capture workflow.
+/.native-store-captures/
+.bingo-export/
+.bingo-native-export/
 .DS_Store
 *.log
 .idea/

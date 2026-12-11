@@ -1,0 +1,31 @@
+name: Native gameplay QA and preview recording
+on:
+  workflow_dispatch: {}
+jobs:
+  native_followup:
+    name: Verify gameplay using the existing unsigned simulator build
+    runs_on: macos-medium
+    image: macos-tahoe-26.6-xcode-27.1
+    environment: preview
+    env:
+      CI: "1"
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Select compatible simulators
+        run: python3 .eas/captures/native_store_capture.py prepare
+      - name: Restore the verified existing simulator app
+        run: python3 .eas/captures/native_store_capture.py restore 01a187f2-3ed7-7257-8365-3fe0653c5a72
+      - name: Test real iPhone gameplay and record preview footage
+        run: python3 .eas/followup/native_followup.py iphone
+      - name: Preserve gameplay recordings and QA evidence
+        if: ${{ always() }}
+        uses: eas/upload_artifact
+        with:
+          type: other
+          name: Native gameplay QA and video
+          path: |
+            .native-store-captures/followup/**/*
+            .native-store-captures/*Device.json
+            .native-store-captures/Build_Input_Provenance.json

@@ -2,32 +2,24 @@
   "expo": {
     "name": "ABC Touch Move",
     "slug": "abc-touch-and-move",
-    "version": "1.0.0",
+    "version": "1.4.0",
     "orientation": "landscape",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "bundleIdentifier": "com.abctouchandmove.app",
-      "buildNumber": "8",
+      "buildNumber": "27",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UISupportedInterfaceOrientations": [
-          "UIInterfaceOrientationPortrait",
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ],
         "UISupportedInterfaceOrientations~ipad": [
-          "UIInterfaceOrientationPortrait",
-          "UIInterfaceOrientationPortraitUpsideDown",
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ]
@@ -37,11 +29,26 @@
     "plugins": [
       "expo-font",
       "expo-audio",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      "expo-iap"
     ],
     "extra": {
       "eas": {
         "projectId": "b108fbbf-d8c7-4e9a-b63a-ebfb8ec8ead0"
+      },
+      "iap": {
+        "iosFullUnlockProductId": "com.flybrewx.abc.fullunlock",
+        "iosPriceTestProductId": "com.flybrewx.abc.fullunlock.b",
+        "androidFullUnlockProductId": "SET_IN_PLAY_CONSOLE_PRODUCT_ID"
       }
     },
     "owner": "flybrewx",
@@ -49,13 +56,13 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/b108fbbf-d8c7-4e9a-b63a-ebfb8ec8ead0"
+      "url": "https://u.expo.dev/b108fbbf-d8c7-4e9a-b63a-ebfb8ec8ead0",
+      "checkAutomatically": "ON_ERROR_RECOVERY"
     },
-    "android": {
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
-      ]
-    }
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ]
   }
 }

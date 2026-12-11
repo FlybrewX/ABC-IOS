@@ -1,0 +1,14 @@
+# Expanded games treasure chest
+
+The base artwork was created with the built-in imagegen tool. Style references were attached using the original paywall and three reference boards made from `assets/images/ui/mode_11.png`, `assets/images/ui/mode_12.png`, `assets/images/ui/mode_13.png`, `assets/images/ui/mode_14.png`, `assets/images/ui/mode_15.png`, `assets/images/ui/mode_16.png`, `assets/images/ui/paywall-hero.png`, `assets/images/monster/monster-room.jpg`, `assets/images/garden/garden-yard.jpg`, `assets/images/background.png`, `assets/images/icons/icon-music-on.png`, `assets/images/icons/goal-star-on.png`, `assets/images/stickers/sticker-cookie.png`.
+The original paywall was the edit target. The generated game objects were composited into the open chest. Both faces reuse the original pixels, the pose and chest retain their original geometry, and the RGBA export was optimized to fit the app size budget.
+Final file is `assets/images/ui/paywall-hero-14.png`, 1536 × 768, RGBA PNG with true transparency, 442,183 bytes.
+
+## Final imagegen prompts
+
+### Chest contents edit
+
+Use case: precise-object-edit.
+Image 1 is the EXACT existing 1536×768 RGBA paywall scene and edit target. Other reference boards are for app finish only. Preserve every pixel of the two kids' faces, hair, eye shapes, expressions, ribbons, skin, outfits, positions and size, and preserve the decorated raspberry-and-gold toy treasure chest, lid, star clasp, sides and hands in exactly the same positions. The chest remains open with a luminous soft golden burst.
+Limit the changes to the little glowing toy icons in FRONT OF THE OPEN CHEST, in its center between both children. Replace the five old toy icons by a balanced exciting compact group of ABOUT TWELVE distinct, separate, readable small 3D game toys. Use the untouched chest's same space; use 3 loosely spaced rows of 4, as space permits. Include: golden chocolate-chip cookie, small sky-blue train carriage with blank window, purple star-backed memory card, golden five-point star, small red drum with blank cream skin, pink flower, bright red dress-up T-shirt, purple 3-by-3 bingo card with blank cells and colored counters, little arched teal door, shiny red apple, iridescent soap bubble with no letter and yellow crayon-pencil. A few tiny sparkles/sparse confetti are welcome behind those objects. No text on any toy. Do not add a separate price tag, banner or scenery.
+Keep transparent outer area as currently. Nothing outside x16–84%, y6–94%, and preserve original hero proportions, centered clothing silhouettes and framing. True cutout alpha. No words, letters, numbers, captions, logos, watermarks, app UI, graphic mock device or placeholder in the art. Glossy, softly sculpted rounded 3D cartoon surfaces, broad warm studio bounce lighting, saturated jewel accents and peaceful friendly expressions where applicable.

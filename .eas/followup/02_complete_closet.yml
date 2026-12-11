@@ -1,0 +1,58 @@
+appId: com.abctouchandmove.app
+name: 02_complete_closet
+---
+- launchApp:
+    clearState: true
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: World Map
+    timeout: 60000
+- tapOn:
+    id: home-music
+- tapOn: World Map
+- extendedWaitUntil:
+    visible: Alphabet Bingo
+    timeout: 30000
+- tapOn: Color Closet
+- extendedWaitUntil:
+    visible: Find the .* T-shirt!
+    timeout: 30000
+- startRecording: ${FAMILY}_color_closet_gameplay
+- repeat:
+    times: 10
+    commands:
+      - extendedWaitUntil:
+          visible: 'Find the .*'
+          timeout: 15000
+      - copyTextFrom: 'Find the .*'
+      - evalScript: ${output.color = maestro.copiedText.replace('Find the ', '').split(' ')[0].toLowerCase(); output.choice = -1}
+      - copyTextFrom:
+          id: clothing-.*
+          index: 0
+      - evalScript: ${if (maestro.copiedText.toLowerCase().indexOf(output.color) === 0) output.choice = 0}
+      - copyTextFrom:
+          id: clothing-.*
+          index: 1
+      - evalScript: ${if (maestro.copiedText.toLowerCase().indexOf(output.color) === 0) output.choice = 1}
+      - copyTextFrom:
+          id: clothing-.*
+          index: 2
+      - evalScript: ${if (maestro.copiedText.toLowerCase().indexOf(output.color) === 0) output.choice = 2}
+      - assertTrue: ${output.choice >= 0}
+      - swipe:
+          start: ${String([56.8, 70.3, 83.7][output.choice]) + '%, 59%'}
+          end: 28%, 59%
+          duration: 1400
+          waitToSettleTimeoutMs: 500
+      - extendedWaitUntil:
+          visible: 'You found the .*'
+          timeout: 8000
+      - takeScreenshot: ${FAMILY}_qa_closet_${output.color}
+- extendedWaitUntil:
+    visible: Your outfit is ready!
+    timeout: 15000
+- assertVisible: You did it! All 10 items, one great outfit!
+- takeScreenshot: ${FAMILY}_qa_complete_outfit
+- stopRecording
+- tapOn: Play again
+- assertVisible: Find the .* T-shirt!

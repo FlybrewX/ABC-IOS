@@ -1,0 +1,35 @@
+name: Verify complete native outfit progress
+on:
+  workflow_dispatch: {}
+jobs:
+  native_followup:
+    name: Complete all ten Color Closet items using the persistent progress counter
+    runs_on: macos-medium
+    image: macos-tahoe-26.6-xcode-27.1
+    environment: preview
+    env:
+      CI: "1"
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Select compatible simulators
+        run: python3 .eas/captures/native_store_capture.py prepare
+      - name: Restore the verified existing simulator app
+        run: python3 .eas/captures/native_store_capture.py restore 01a187f2-3ed7-7257-8365-3fe0653c5a72
+      - name: Complete the outfit and verify replay
+        run: python3 .eas/followup/native_followup.py iphone closet
+      - name: Collect concise outfit evidence
+        if: ${{ always() }}
+        uses: eas/upload_artifact
+        with:
+          type: other
+          name: Complete outfit gameplay and QA
+          path: |
+            .native-store-captures/followup/*.json
+            .native-store-captures/followup/*.log
+            .native-store-captures/followup/captures/**/*.mp4
+            .native-store-captures/followup/captures/**/takeScreenshot/*.png
+            .native-store-captures/followup/captures/**/screen-hierarchy/*.json
+            .native-store-captures/followup/captures/**/screenshots/*.png
+            .native-store-captures/Build_Input_Provenance.json

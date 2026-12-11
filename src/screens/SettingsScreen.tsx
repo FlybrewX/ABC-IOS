@@ -8,38 +8,82 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
-  Platform,
+  TextInput,
+  Image,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
-import { loadSettings, saveSettings, AppSettings, DifficultyLevel } from '../storage/settings';
-import { PrimaryButton } from '../components/PrimaryButton';
+import { saveSettings, AppSettings, DifficultyLevel, DEFAULT_SETTINGS } from '../storage/settings';
+import { loadAccessSettings } from '../storage/accessState';
+import { useParentalGate } from '../components/ParentalGate';
+import { ParentReport } from '../components/ParentReport';
+import { loadProgress, resetProgress, setChildName } from '../storage/progress';
+import { cleanChildName, EMPTY_PROGRESS, petStageFor, Progress, STICKERS, totalWins } from '../data/rewards';
 import { playLetterSound } from '../audio/audio';
+import { FREE_ACTIVITY_IDS, hasFullAccess, PAID_UNLOCK_ENABLED, TOTAL_ACTIVITIES } from '../config/access';
 
-interface SettingsScreenProps {
-  navigation: any;
-}
+import { NavigationProp, BaseScreenProps } from '../navigation/types';
 
-export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
-  const [activeTab, setActiveTab] = useState<'game' | 'subs' | 'help'>('game');
-  const [settings, setSettings] = useState<AppSettings>({
-    soundEnabled: true,
-    bgMusicEnabled: true,
-    isUppercase: true,
-    autoAdvance: false,
-    letterSize: 150,
-    gamesPlayed: 0,
-    isPaid: false,
-    difficulty: 'easy',
-  });
+interface SettingsScreenProps extends BaseScreenProps<'Settings'> {}
+
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation, route }) => {
+  const parentGate = useParentalGate();
+  const [activeTab, setActiveTab] = useState<'game' | 'progress' | 'subs' | 'help'>(
+    route?.params?.initialTab || 'game'
+  );
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
+  const [nameDraft, setNameDraft] = useState('');
 
   useEffect(() => {
-    loadSettings().then(setSettings);
+    if (activeTab === 'progress') loadProgress().then(setProgress);
+  }, [activeTab]);
+
+  useEffect(() => {
+    loadProgress().then(p => {
+      setProgress(p);
+      setNameDraft(p.childName ? p.childName.charAt(0) + p.childName.slice(1).toLowerCase() : '');
+    });
   }, []);
+
+  const saveName = async () => {
+    const updated = await setChildName(nameDraft);
+    setProgress(updated);
+  };
+
+  const confirmResetProgress = () => {
+    Alert.alert('Start a new sticker book?', "This clears stickers and the pet. The child's name stays.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', style: 'destructive', onPress: async () => {
+        await resetProgress();
+        setProgress(await loadProgress());
+      } },
+    ]);
+  };
+  const appVersion = Constants.expoConfig?.version ?? Constants.nativeAppVersion ?? '1.0.0';
+  const buildNumber = Constants.nativeBuildVersion ?? Constants.expoConfig?.ios?.buildNumber ?? '';
+  const versionLabel = buildNumber ? `${appVersion} (Build ${buildNumber})` : appVersion;
+  const fullAccess = hasFullAccess(settings);
+  const accessStatus = !PAID_UNLOCK_ENABLED
+    ? 'Free'
+    : settings.isPaid
+      ? 'All Games Unlocked'
+      : settings.legacyFreeAccess
+        ? 'Unlocked (Early Family)'
+        : 'Free Games';
+
+  useEffect(() => {
+    loadAccessSettings().then(setSettings);
+    // Refresh after returning from the unlock screen.
+    return navigation.addListener('focus', () => {
+      loadAccessSettings().then(setSettings);
+    });
+  }, [navigation]);
 
   const handleSoundToggle = async (value: boolean) => {
     const newSettings = { ...settings, soundEnabled: value };
@@ -58,20 +102,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
     playBackgroundMusic(value, 'home');
   };
 
-  const handleAutoAdvanceToggle = async (value: boolean) => {
-    const newSettings = { ...settings, autoAdvance: value };
-    setSettings(newSettings);
-    await saveSettings(newSettings);
-  };
-
   const handleDifficultyChange = async (value: DifficultyLevel) => {
     const newSettings = { ...settings, difficulty: value };
-    setSettings(newSettings);
-    await saveSettings(newSettings);
-  };
-
-  const handleCaseToggle = async (value: boolean) => {
-    const newSettings = { ...settings, isUppercase: value };
     setSettings(newSettings);
     await saveSettings(newSettings);
   };
@@ -81,113 +113,58 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
   };
 
   const openPrivacyPolicy = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for External Links (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open Privacy Policy: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('https://flybrewx.github.io/ABC-IOS/abc-privacy.html');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    parentGate.ask('Please solve to open the Privacy Policy:', () => {
+      Linking.openURL('https://flybrewx.github.io/ABC-IOS/privacy.html');
+    });
   };
 
   const openTermsOfService = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for External Links (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to open Terms of Use: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('https://flybrewx.github.io/ABC-IOS/abc-terms.html');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    parentGate.ask('Please solve to open the Terms of Use:', () => {
+      Linking.openURL('https://flybrewx.github.io/ABC-IOS/terms.html');
+    });
   };
 
   const handleContactSupport = () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for Support (Rule 1.5/1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to contact support: ${a} + ${b} = ?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              Linking.openURL('mailto:hello@abctouchmove.com?subject=ABC Learning Support');
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
-          } 
-        }
-      ]
-    );
+    parentGate.ask('Please solve to contact support:', () => {
+      Linking.openURL('mailto:hello@abctouchmove.com?subject=ABC Learning Support');
+    });
   };
 
   const handleRestore = async () => {
-    const a = Math.floor(Math.random() * 5) + 1;
-    const b = Math.floor(Math.random() * 5) + 1;
-    const answer = a + b;
-    
-    // Parental Gate for Restore (Rule 1.3)
-    Alert.prompt(
-      "Parents Only",
-      `Please solve to restore purchases: ${a} + ${b} = ?`,
+    if (!PAID_UNLOCK_ENABLED) return;
+    parentGate.ask('Please solve to restore purchases:', () => {
+      navigation.navigate('Paywall', {
+        initialAction: 'restore',
+        parentApprovedRestore: true,
+      });
+    });
+  };
+
+  const handlePurchase = async () => {
+    if (!PAID_UNLOCK_ENABLED) return;
+    navigation.navigate('Paywall');
+  };
+
+  const handleReset = () => {
+    Alert.alert(
+      "Reset App?",
+      "This clears saved settings and locks the paid games again. (Testing Only)",
       [
         { text: "Cancel", style: "cancel" },
         { 
-          text: "Submit", 
-          onPress: (val?: string) => {
-            if (parseInt(val || "0") === answer) {
-              performRestore();
-            } else {
-              Alert.alert("Oops!", "That's not correct.");
-            }
+          text: "Reset", 
+          style: "destructive",
+          onPress: async () => {
+            const { resetSettings } = require('../storage/settings');
+            await resetSettings();
+            const { loadSettings } = require('../storage/settings');
+            const s = await loadSettings();
+            setSettings(s);
+            Alert.alert("Reset Complete", "Paid games are locked again.");
           } 
         }
       ]
     );
-  };
-
-  const performRestore = async () => {
-    const s = await loadSettings();
-    if (s.isPaid) {
-      setSettings(s);
-      Alert.alert("Restored", "Your previous purchase has been restored!");
-    } else {
-      Alert.alert("Not Found", "No previous purchases were found.");
-    }
   };
 
   return (
@@ -218,12 +195,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
             <Text style={[styles.tabText, activeTab === 'game' && styles.activeTabText]}>Game</Text>
           </TouchableOpacity>
           
+          <TouchableOpacity
+            style={[styles.tabItem, activeTab === 'progress' && styles.activeTabItem]}
+            onPress={() => setActiveTab('progress')}
+            accessibilityRole="tab"
+            testID="settings-tab-progress"
+          >
+            <Ionicons name="stats-chart" size={20} color={activeTab === 'progress' ? colors.primary : colors.textLight} />
+            <Text style={[styles.tabText, activeTab === 'progress' && styles.activeTabText]}>Progress</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity 
             style={[styles.tabItem, activeTab === 'subs' && styles.activeTabItem]} 
             onPress={() => setActiveTab('subs')}
           >
-            <Ionicons name="card-outline" size={20} color={activeTab === 'subs' ? colors.primary : colors.textLight} />
-            <Text style={[styles.tabText, activeTab === 'subs' && styles.activeTabText]}>UPGRADE</Text>
+            <Ionicons name={PAID_UNLOCK_ENABLED ? 'key-outline' : 'lock-open-outline'} size={20} color={activeTab === 'subs' ? colors.primary : colors.textLight} />
+            <Text style={[styles.tabText, activeTab === 'subs' && styles.activeTabText]}>Access</Text>
           </TouchableOpacity>
           
           <TouchableOpacity 
@@ -236,8 +223,54 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
+          {activeTab === 'progress' && <ParentReport progress={progress} childName={progress.childName} />}
+
           {activeTab === 'game' && (
             <>
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Ionicons name="happy-outline" size={22} color={colors.primary} />
+                  <Text style={styles.sectionTitle}>Your Child</Text>
+                </View>
+                <View style={styles.settingRow}>
+                  <View style={styles.settingLabel}>
+                    <Text style={styles.labelText}>First Name</Text>
+                    <Text style={styles.labelSubtext}>
+                      Games feature these letters. Stored only on this device.
+                    </Text>
+                  </View>
+                  <TextInput
+                    value={nameDraft}
+                    onChangeText={text => setNameDraft(text.replace(/[^A-Za-z]/g, '').slice(0, 10))}
+                    onEndEditing={saveName}
+                    onSubmitEditing={saveName}
+                    placeholder="e.g. Sara"
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    maxLength={10}
+                    returnKeyType="done"
+                    style={styles.nameInput}
+                    accessibilityLabel="Child's first name"
+                  />
+                </View>
+                {!!cleanChildName(nameDraft) && (
+                  <Text style={styles.labelSubtext}>
+                    Name letters: {cleanChildName(nameDraft).split('').join(' ')}
+                  </Text>
+                )}
+                <View style={[styles.settingRow, { marginTop: spacing.sm }]}>
+                  <View style={styles.settingLabel}>
+                    <Text style={styles.labelText}>Progress</Text>
+                    <Text style={styles.labelSubtext}>
+                      {totalWins(progress)} games finished · {STICKERS.filter(s => s.earned(progress)).length} of {STICKERS.length} stickers · pet: {petStageFor(progress).name}
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={confirmResetProgress} accessibilityRole="button">
+                    <Text style={styles.resetLink}>Reset</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="volume-medium-outline" size={22} color={colors.primary} />
@@ -331,21 +364,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="star-outline" size={22} color={colors.primary} />
-                  <Text style={styles.sectionTitle}>Full Version</Text>
+                  <Text style={styles.sectionTitle}>Game Access</Text>
                 </View>
                 <View style={styles.aboutRow}>
                   <Text style={styles.aboutLabel}>Status</Text>
-                  <Text style={[styles.aboutValue, { color: settings.isPaid ? colors.success : colors.textLight }]}>
-                    {settings.isPaid ? 'Premium Unlocked' : 'Free Trial'}
+                  <Text style={[styles.aboutValue, { color: fullAccess ? colors.success : colors.textLight }]}>
+                    {accessStatus}
                   </Text>
                 </View>
-                {!settings.isPaid && (
+                <Text style={styles.supportDescription}>
+                  {fullAccess
+                    ? `All ${TOTAL_ACTIVITIES} activities are unlocked, with unlimited play.`
+                    : `${FREE_ACTIVITY_IDS.length} of ${TOTAL_ACTIVITIES} activities are free. A one-time purchase unlocks the other ${TOTAL_ACTIVITIES - FREE_ACTIVITY_IDS.length} and every future activity.`}
+                </Text>
+                {!fullAccess && (
                   <>
                     <TouchableOpacity
-                      style={[styles.primaryActionButton, { marginTop: spacing.md }]}
-                      onPress={() => Alert.alert("Coming Soon", "The full version will be available in the next update.")}
+                      style={[styles.primaryActionButton, styles.unlockButton, { marginTop: spacing.md }]}
+                      onPress={handlePurchase}
                     >
-                      <Text style={styles.primaryActionButtonText}>Unlock Full Version - $0.99</Text>
+                      <Image source={require('../../assets/images/ui/unlock-key.png')} style={styles.unlockKey} resizeMode="contain" />
+                      <Text style={styles.primaryActionButtonText}>Unlock All Games</Text>
                     </TouchableOpacity>
                     
                     <View style={styles.legalFooter}>
@@ -361,7 +400,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
                 )}
               </View>
 
-              <View style={styles.section}>
+              {PAID_UNLOCK_ENABLED && <View style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <Ionicons name="refresh-circle-outline" size={22} color={colors.primary} />
                   <Text style={styles.sectionTitle}>Account Actions</Text>
@@ -374,7 +413,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
                   <Text style={styles.menuItemText}>Restore Previous Purchase</Text>
                   <Ionicons name="chevron-forward" size={18} color={colors.textLight} />
                 </TouchableOpacity>
-              </View>
+              </View>}
             </>
           )}
 
@@ -408,7 +447,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
                 </View>
                 <View style={styles.aboutRow}>
                   <Text style={styles.aboutLabel}>Version</Text>
-                  <Text style={styles.aboutValue}>1.0.0 (Build 10)</Text>
+                  <Text style={styles.aboutValue}>{versionLabel}</Text>
                 </View>
                 
                 <View style={styles.separator} />
@@ -424,11 +463,32 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) =>
                 </View>
                 
                 <Text style={styles.copyrightText}>© 2026 ABC Touch & Move. All rights reserved.</Text>
+                
+                {__DEV__ && PAID_UNLOCK_ENABLED && (
+                  <TouchableOpacity 
+                    onPress={handleReset}
+                    onLongPress={handleReset}
+                    style={{
+                      marginTop: 24,
+                      marginBottom: 24,
+                      alignSelf: 'center',
+                      paddingVertical: 12,
+                      paddingHorizontal: 20,
+                      borderRadius: 12,
+                      backgroundColor: '#FF6B6B',
+                    }}
+                  >
+                    <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 16 }}>
+                      Reset Trial (Testing)
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </>
           )}
         </ScrollView>
       </SafeAreaView>
+      {parentGate.element}
     </LinearGradient>
   );
 };
@@ -484,7 +544,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary + '10',
   },
   tabText: {
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.textLight,
     fontWeight: '600',
   },
@@ -495,6 +555,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
+  nameInput: {
+    minWidth: 130, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
+    borderWidth: 1, borderColor: '#D5DCE3', fontSize: 16, color: colors.text, backgroundColor: '#FFFFFF',
+  },
+  unlockButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  unlockKey: { width: 28, height: 28 },
+  resetLink: { color: colors.danger, fontWeight: '700', fontSize: 15, paddingHorizontal: 8, paddingVertical: 6 },
   section: {
     backgroundColor: colors.surface,
     borderRadius: 16,
@@ -513,7 +580,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sectionTitle: {
-    ...typography.h4,
+    ...typography.h3,
     color: colors.text,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -554,7 +621,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   difficultyButtonText: {
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.textLight,
     fontWeight: '700',
   },
@@ -594,7 +661,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   outlineButtonText: {
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.secondary,
     fontWeight: '600',
   },
@@ -630,13 +697,13 @@ const styles = StyleSheet.create({
   },
   sizeValueText: {
     textAlign: 'center',
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.text,
     fontWeight: '700',
     marginTop: spacing.sm,
   },
   supportDescription: {
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.textLight,
     marginBottom: spacing.md,
     lineHeight: 20,
@@ -663,11 +730,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   aboutLabel: {
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.textLight,
   },
   aboutValue: {
-    ...typography.bodyMedium,
+    ...typography.body,
     color: colors.text,
     fontWeight: '600',
   },
