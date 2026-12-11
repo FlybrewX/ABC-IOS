@@ -45,6 +45,7 @@ import {
   getUnlockConfigurationHelp,
   isUnlockPurchaseConfigured,
 } from '../config/purchases';
+import { loadPriceGroup } from '../storage/priceGroup';
 
 import { NavigationProp, BaseScreenProps } from '../navigation/types';
 
@@ -67,7 +68,8 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   const [storeMessage, setStoreMessage] = useState('');
 
   const configuredProductIds = getConfiguredUnlockProductIds();
-  const platformProductId = getPlatformUnlockProductId();
+  // Starts as the base product; the store load swaps in this family's price-test product.
+  const [platformProductId, setPlatformProductId] = useState(() => getPlatformUnlockProductId());
   const isPurchaseConfigured = isUnlockPurchaseConfigured();
   const didAutoRestore = useRef(false);
   const lockedActivity = route?.params?.lockedActivity;
@@ -194,8 +196,15 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         type: 'all',
       })) ?? []) as UnlockProduct[];
 
+      // Offer this family's price-test product; if the store doesn't return it
+      // (not approved yet, or test switched off), fall back to the base product.
+      const offeredProductId = getPlatformUnlockProductId(await loadPriceGroup());
+      const baseProductId = getPlatformUnlockProductId();
       const unlockProduct =
-        products.find((item) => item.id === platformProductId) ?? null;
+        products.find((item) => item.id === offeredProductId) ??
+        products.find((item) => item.id === baseProductId) ??
+        null;
+      setPlatformProductId(unlockProduct?.id ?? offeredProductId);
       const resolvedProductType = getUnlockProductKind(unlockProduct);
 
       setProduct(unlockProduct);

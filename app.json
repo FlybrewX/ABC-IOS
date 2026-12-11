@@ -47,6 +47,7 @@
       },
       "iap": {
         "iosFullUnlockProductId": "com.flybrewx.abc.fullunlock",
+        "iosPriceTestProductId": "com.flybrewx.abc.fullunlock.b",
         "androidFullUnlockProductId": "SET_IN_PLAY_CONSOLE_PRODUCT_ID"
       }
     },

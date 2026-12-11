@@ -1,8 +1,11 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { PriceGroup, unlockProductIdFor } from './priceTest';
 
 type PurchaseConfig = {
   iosFullUnlockProductId?: string;
+  /** Same unlock at the test price; see priceTest.ts. */
+  iosPriceTestProductId?: string;
   androidFullUnlockProductId?: string;
 };
 
@@ -14,13 +17,17 @@ const extra = (Constants.expoConfig?.extra ?? {}) as {
 
 const iosProductId = extra.iap?.iosFullUnlockProductId?.trim() ?? '';
 const androidProductId = extra.iap?.androidFullUnlockProductId?.trim() ?? '';
+const iosTestProductIdRaw = extra.iap?.iosPriceTestProductId?.trim() ?? '';
 
 export const isPlaceholderProductId = (productId: string) =>
   !productId || productId.startsWith(PLACEHOLDER_PREFIX);
 
-export const getPlatformUnlockProductId = () => {
+const iosTestProductId = isPlaceholderProductId(iosTestProductIdRaw) ? '' : iosTestProductIdRaw;
+
+/** The product to offer: the price-test product for group 'b' on iOS, else the base one. */
+export const getPlatformUnlockProductId = (group?: PriceGroup) => {
   if (Platform.OS === 'ios') {
-    return iosProductId;
+    return unlockProductIdFor(group, iosProductId, iosTestProductId);
   }
 
   if (Platform.OS === 'android') {
@@ -30,8 +37,9 @@ export const getPlatformUnlockProductId = () => {
   return '';
 };
 
+/** Every product that unlocks the app: owning any one of them counts as paid. */
 export const getConfiguredUnlockProductIds = () =>
-  [iosProductId, androidProductId].filter(
+  [iosProductId, iosTestProductId, androidProductId].filter(
     (productId, index, arr) =>
       productId.length > 0 &&
       !isPlaceholderProductId(productId) &&
